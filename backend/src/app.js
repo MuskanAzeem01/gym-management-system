@@ -5,7 +5,7 @@ const cookieParser = require("cookie-parser");
 
 const authRoutes = require("./routes/authRoutes");
 const sessionRoutes = require("./routes/sessionRoutes");
-
+const trainerRoutes = require("./routes/trainerRoutes");
 const app = express();
 
 // CORS Configuration
@@ -33,7 +33,8 @@ app.use("/api/auth", authRoutes);
 
 // Session Management Routes
 app.use("/api/auth", sessionRoutes);
-
+//Trainer Routes
+app.use("/api/trainers", trainerRoutes);
 // Handle Unknown Routes
 app.use((req, res) => {
     res.status(404).json({
