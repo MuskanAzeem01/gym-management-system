@@ -11,8 +11,15 @@ export interface Trainer {
   salary: number;
   joiningDate: string;
   status: "Active" | "Inactive";
-}
 
+  // Trainer availability details
+  availableDays: string[];
+  workingHours: {
+    startTime: string;
+    endTime: string;
+  };
+  availabilityStatus: "Available" | "Unavailable";
+}
 export interface TrainerInput {
   fullName: string;
   email: string;
@@ -22,6 +29,14 @@ export interface TrainerInput {
   salary: number;
   joiningDate?: string;
   status?: "Active" | "Inactive";
+
+  // Optional availability fields
+  availableDays?: string[];
+  workingHours?: {
+    startTime: string;
+    endTime: string;
+  };
+  availabilityStatus?: "Available" | "Unavailable";
 }
 
 // Get all trainers

@@ -50,6 +50,39 @@ const trainerSchema = new mongoose.Schema(
             type: String,
             enum: ["Active", "Inactive"],
             default: "Active"
+        },
+                // Trainer ke available working days
+        availableDays: {
+            type: [String],
+            enum: [
+                "Monday",
+                "Tuesday",
+                "Wednesday",
+                "Thursday",
+                "Friday",
+                "Saturday",
+                "Sunday"
+            ],
+            default: []
+        },
+
+        // Trainer ke daily working hours
+        workingHours: {
+            startTime: {
+                type: String,
+                default: "09:00"
+            },
+            endTime: {
+                type: String,
+                default: "17:00"
+            }
+        },
+
+        // Trainer ki current availability
+        availabilityStatus: {
+            type: String,
+            enum: ["Available", "Unavailable"],
+            default: "Available"
         }
     },
     {

@@ -6,7 +6,9 @@ const cookieParser = require("cookie-parser");
 const authRoutes = require("./routes/authRoutes");
 const sessionRoutes = require("./routes/sessionRoutes");
 const trainerRoutes = require("./routes/trainerRoutes");
+const trainerAssignmentRoutes = require("./routes/trainerAssignmentRoutes");
 const app = express();
+
 
 // CORS Configuration
 app.use(
@@ -19,7 +21,8 @@ app.use(
 // Security and Parsing Middlewares
 app.use(express.json({ limit: "10kb" }));
 app.use(cookieParser());
-
+// Trainer-member assignment API
+app.use("/api/trainer-assignments", trainerAssignmentRoutes);
 // Health Check Route
 app.get("/", (req, res) => {
     res.status(200).json({
@@ -35,6 +38,9 @@ app.use("/api/auth", authRoutes);
 app.use("/api/auth", sessionRoutes);
 //Trainer Routes
 app.use("/api/trainers", trainerRoutes);
+// Trainer-member assignment API
+app.use("/api/trainer-assignments", trainerAssignmentRoutes);
+
 // Handle Unknown Routes
 app.use((req, res) => {
     res.status(404).json({

@@ -2,9 +2,12 @@
 "use client";
 import axios from "axios";
 import Link from "next/link";
+import TrainerFormModal, {
+  type TrainerFormData,
+} from "@/components/trainers/TrainerFormModal";
 
-// React hooks aur form event type
-import { useEffect, useState, type FormEvent } from "react";
+// React hooks
+import { useEffect, useState } from "react";
 import {
   FiActivity,
   FiHome,
@@ -21,6 +24,7 @@ import {
   FiCalendar,
   FiDollarSign,
   FiPlus,
+  FiUser,
 } from "react-icons/fi";
 
 import {
@@ -44,17 +48,6 @@ export default function TrainersPage() {
 
   // Selected trainer ki ID store karne ke liye
   const [editingTrainerId, setEditingTrainerId] = useState<string | null>(null);
-
-  const [formData, setFormData] = useState({
-    fullName: "",
-    email: "",
-    phone: "",
-    specialization: "",
-    experience: "",
-    salary: "",
-    joiningDate: "",
-    status: "Active" as "Active" | "Inactive",
-  });
 
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
@@ -104,43 +97,22 @@ export default function TrainersPage() {
 
 
   // Add Trainer form submit handler
-  const handleAddTrainer = async (e: FormEvent<HTMLFormElement>) => {
-    // Page reload hone se rokta hai
-    e.preventDefault();
-
-    // Loading start aur previous error clear
+  // Reusable modal se form data receive karna
+  const handleAddTrainer = async (data: TrainerFormData) => {
     setSaving(true);
     setFormError("");
 
     try {
-      // Form data backend API ko send karna
       await createTrainer({
-        ...formData,
-        experience: Number(formData.experience),
-        salary: Number(formData.salary),
-        joiningDate: formData.joiningDate || undefined,
+        ...data,
+        experience: Number(data.experience),
+        salary: Number(data.salary),
+        joiningDate: data.joiningDate || undefined,
       });
 
-      // Form successfully save hone par modal close
       setShowAddModal(false);
-
-      // Form fields reset karna
-      setFormData({
-        fullName: "",
-        email: "",
-        phone: "",
-        specialization: "",
-        experience: "",
-        salary: "",
-        joiningDate: "",
-        status: "Active",
-      });
-
-      // Latest trainers list dobara load karna
       await fetchTrainers();
-
     } catch (err: unknown) {
-      // API error ko safely handle karna
       if (axios.isAxiosError(err)) {
         setFormError(
           err.response?.data?.message || "Unable to add trainer."
@@ -149,7 +121,6 @@ export default function TrainersPage() {
         setFormError("Something went wrong.");
       }
     } finally {
-      // Loading stop karna
       setSaving(false);
     }
   };
@@ -213,69 +184,33 @@ export default function TrainersPage() {
       bg: "bg-warning/10",
     },
   ];
-  // Selected trainer ki details Edit form mein load karna
+  // Selected trainer ko Edit modal mein load karna
   const handleEditTrainer = (trainer: Trainer) => {
     setEditingTrainerId(trainer._id);
-
-    // Existing trainer ki details form mein fill karna
-    setFormData({
-      fullName: trainer.fullName,
-      email: trainer.email,
-      phone: trainer.phone,
-      specialization: trainer.specialization,
-      experience: String(trainer.experience),
-      salary: String(trainer.salary),
-      joiningDate: trainer.joiningDate
-        ? trainer.joiningDate.split("T")[0]
-        : "",
-      status: trainer.status,
-    });
-
-    // Previous errors clear aur Edit modal open
     setFormError("");
     setShowEditModal(true);
   };
 
-  // Edited trainer ki details backend par update karna
-  const handleUpdateTrainer = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
 
-    // Trainer ID available honi chahiye
+ // Reusable Edit form se updated data receive karna
+  const handleUpdateTrainer = async (data: TrainerFormData) => {
     if (!editingTrainerId) return;
 
     setSaving(true);
     setFormError("");
 
     try {
-      // Updated details API ke through MongoDB mein save karna
       await updateTrainer(editingTrainerId, {
-        ...formData,
-        experience: Number(formData.experience),
-        salary: Number(formData.salary),
-        joiningDate: formData.joiningDate || undefined,
+        ...data,
+        experience: Number(data.experience),
+        salary: Number(data.salary),
+        joiningDate: data.joiningDate || undefined,
       });
 
-      // Update successful hone par modal close
       setShowEditModal(false);
       setEditingTrainerId(null);
-
-      // Form reset karna
-      setFormData({
-        fullName: "",
-        email: "",
-        phone: "",
-        specialization: "",
-        experience: "",
-        salary: "",
-        joiningDate: "",
-        status: "Active",
-      });
-
-      // Updated trainers list reload karna
       await fetchTrainers();
-
     } catch (err: unknown) {
-      // API errors handle karna
       if (axios.isAxiosError(err)) {
         setFormError(
           err.response?.data?.message || "Unable to update trainer."
@@ -340,14 +275,14 @@ export default function TrainersPage() {
               Overview
             </Link>
 
-            <a
+            <Link
               href="/trainers"
               className="flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/10 px-4 py-3 text-sm font-semibold text-primary"
             >
               <FiUsers size={18} />
               Trainers
               <span className="ml-auto h-2 w-2 rounded-full bg-primary" />
-            </a>
+            </Link>
           </nav>
 
           <p className="mb-4 mt-9 px-3 text-xs font-semibold uppercase tracking-widest text-muted">
@@ -614,25 +549,38 @@ export default function TrainersPage() {
                         </td>
 
                         <td className="px-5 py-5">
-                          <div className="flex items-center gap-2">
-                            {/* Selected trainer ka Edit modal open karna */}
-                            <button
-                              type="button"
-                              title="Edit trainer"
-                              onClick={() => handleEditTrainer(trainer)}
-                              className="rounded-lg border border-border p-2 text-muted transition hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
-                            >
-                              <FiEdit2 size={16} />
-                            </button>
-                            <button
-                              title="Delete trainer"
-                              onClick={() => handleDelete(trainer._id)}
-                              className="rounded-lg border border-border p-2 text-muted transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-400"
-                            >
-                              <FiTrash2 size={16} />
-                            </button>
-                          </div>
-                        </td>
+  <div className="flex items-center gap-2">
+
+    {/* View Trainer Profile */}
+    <Link
+      href={`/trainers/${trainer._id}`}
+      title="View trainer profile"
+      className="rounded-lg border border-border p-2 text-muted transition hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+    >
+      <FiUser size={16} />
+    </Link>
+
+    {/* Edit Trainer */}
+    <button
+      type="button"
+      title="Edit trainer"
+      onClick={() => handleEditTrainer(trainer)}
+      className="rounded-lg border border-border p-2 text-muted transition hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+    >
+      <FiEdit2 size={16} />
+    </button>
+
+    {/* Delete Trainer */}
+    <button
+      title="Delete trainer"
+      onClick={() => handleDelete(trainer._id)}
+      className="rounded-lg border border-border p-2 text-muted transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-400"
+    >
+      <FiTrash2 size={16} />
+    </button>
+
+  </div>
+</td>
                       </tr>
                     ))}
                   </tbody>
@@ -653,398 +601,32 @@ export default function TrainersPage() {
         </div>
       </section>
 
-      {/* Add Trainer Modal - New trainer ki details enter karne ke liye */}
+      {/* Reusable Add Trainer Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-
-          {/* Modal Card */}
-          <div className="w-full max-w-2xl rounded-2xl border border-border bg-surface shadow-2xl">
-
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-border p-5">
-              <div>
-                <h2 className="text-xl font-bold">Add New Trainer</h2>
-                <p className="mt-1 text-sm text-muted">
-                  Enter trainer information below.
-                </p>
-              </div>
-
-
-              {/* Close button - modal band karega */}
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="rounded-lg border border-border p-2 text-muted hover:bg-background hover:text-foreground"
-                aria-label="Close modal"
-              >
-                <FiX size={20} />
-              </button>
-            </div>
-
-            {/* Form submit hone par handleAddTrainer execute hoga */}
-            <form onSubmit={handleAddTrainer} className="space-y-5 p-5">
-
-              {/* Trainer Name */}
-              <div>
-                <label className="mb-2 block text-sm font-medium">
-                  Full Name
-                </label>
-                <input
-                  type="text"
-                  placeholder="Enter trainer name"
-                  value={formData.fullName}
-                  onChange={(e) =>
-                    setFormData({ ...formData, fullName: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-                />
-              </div>
-
-              {/* Email and Phone */}
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Email Address
-                  </label>
-                  <input
-                    type="email"
-                    placeholder="trainer@example.com"
-                    value={formData.email}
-                    onChange={(e) =>
-                      setFormData({ ...formData, email: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Phone Number
-                  </label>
-                  <input
-                    type="tel"
-                    placeholder="03XXXXXXXXX"
-                    value={formData.phone}
-                    onChange={(e) =>
-                      setFormData({ ...formData, phone: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-                  />
-                </div>
-              </div>
-
-              {/* Specialization */}
-              <div>
-                <label className="mb-2 block text-sm font-medium">
-                  Specialization
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Weight Training"
-                  value={formData.specialization}
-                  onChange={(e) =>
-                    setFormData({ ...formData, specialization: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-                />
-              </div>
-
-              {/* Experience and Salary */}
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Experience (Years)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="e.g. 3"
-                    value={formData.experience}
-                    onChange={(e) =>
-                      setFormData({ ...formData, experience: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Monthly Salary (Rs.)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="e.g. 50000"
-                    value={formData.salary}
-                    onChange={(e) =>
-                      setFormData({ ...formData, salary: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-                  />
-                </div>
-              </div>
-
-              {/* Joining Date and Status */}
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Joining Date
-                  </label>
-                  <input
-                    type="date"
-                    value={formData.joiningDate}
-                    onChange={(e) =>
-                      setFormData({ ...formData, joiningDate: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Status
-                  </label>
-                  <select
-                    value={formData.status}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        status: e.target.value as "Active" | "Inactive",
-                      })
-                    }
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-                  >
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Form Error Message */}
-              {formError && (
-                <p className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">
-                  {formError}
-                </p>
-              )}
-
-              {/* Form Buttons */}
-              <div className="flex flex-col-reverse justify-end gap-3 border-t border-border pt-5 sm:flex-row">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="rounded-xl border border-border px-5 py-3 text-sm font-semibold text-muted hover:bg-background"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-background hover:brightness-110 disabled:opacity-60"
-                >
-                  {saving ? "Saving..." : "Save Trainer"}
-                </button>
-              </div>
-
-            </form>
-          </div>
-        </div>
+        <TrainerFormModal
+          mode="add"
+          saving={saving}
+          error={formError}
+          onClose={() => setShowAddModal(false)}
+          onSubmit={handleAddTrainer}
+        />
       )}
+
+      {/* Reusable Edit Trainer Modal */}
       {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-
-          {/* Modal Card */}
-          <div className="w-full max-w-2xl rounded-2xl border border-border bg-surface shadow-2xl">
-
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-border p-5">
-              <div>
-                <h2 className="text-xl font-bold">Edit Trainer</h2>
-                <p className="mt-1 text-sm text-muted">
-                  Enter trainer information below.
-                </p>
-              </div>
-
-
-              {/* Close button - modal band karega */}
-              <button
-                type="button"
-                onClick={() => setShowEditModal(false)}
-                className="rounded-lg border border-border p-2 text-muted hover:bg-background hover:text-foreground"
-                aria-label="Close modal"
-              >
-                <FiX size={20} />
-              </button>
-            </div>
-
-            {/* Form submit hone par handleAddTrainer execute hoga */}
-            <form onSubmit={handleUpdateTrainer} className="space-y-5 p-5">
-
-              {/* Trainer Name */}
-              <div>
-                <label className="mb-2 block text-sm font-medium">
-                  Full Name
-                </label>
-                <input
-                  type="text"
-                  placeholder="Enter trainer name"
-                  value={formData.fullName}
-                  onChange={(e) =>
-                    setFormData({ ...formData, fullName: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-                />
-              </div>
-
-              {/* Email and Phone */}
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Email Address
-                  </label>
-                  <input
-                    type="email"
-                    placeholder="trainer@example.com"
-                    value={formData.email}
-                    onChange={(e) =>
-                      setFormData({ ...formData, email: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Phone Number
-                  </label>
-                  <input
-                    type="tel"
-                    placeholder="03XXXXXXXXX"
-                    value={formData.phone}
-                    onChange={(e) =>
-                      setFormData({ ...formData, phone: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-                  />
-                </div>
-              </div>
-
-              {/* Specialization */}
-              <div>
-                <label className="mb-2 block text-sm font-medium">
-                  Specialization
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Weight Training"
-                  value={formData.specialization}
-                  onChange={(e) =>
-                    setFormData({ ...formData, specialization: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-                />
-              </div>
-
-              {/* Experience and Salary */}
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Experience (Years)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="e.g. 3"
-                    value={formData.experience}
-                    onChange={(e) =>
-                      setFormData({ ...formData, experience: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Monthly Salary (Rs.)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="e.g. 50000"
-                    value={formData.salary}
-                    onChange={(e) =>
-                      setFormData({ ...formData, salary: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-                  />
-                </div>
-              </div>
-
-              {/* Joining Date and Status */}
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Joining Date
-                  </label>
-                  <input
-                    type="date"
-                    value={formData.joiningDate}
-                    onChange={(e) =>
-                      setFormData({ ...formData, joiningDate: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Status
-                  </label>
-                  <select
-                    value={formData.status}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        status: e.target.value as "Active" | "Inactive",
-                      })
-                    }
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-                  >
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Form Error Message */}
-              {formError && (
-                <p className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">
-                  {formError}
-                </p>
-              )}
-
-              {/* Form Buttons */}
-              <div className="flex flex-col-reverse justify-end gap-3 border-t border-border pt-5 sm:flex-row">
-                <button
-                  type="button"
-                  onClick={() => setShowEditModal(false)}
-                  className="rounded-xl border border-border px-5 py-3 text-sm font-semibold text-muted hover:bg-background"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-background hover:brightness-110 disabled:opacity-60"
-                >
-                  {saving ? "Saving..." : "Save Trainer"}
-                </button>
-              </div>
-
-            </form>
-          </div>
-        </div>
+        <TrainerFormModal
+          mode="edit"
+          initialData={
+            trainers.find((trainer) => trainer._id === editingTrainerId) || null
+          }
+          saving={saving}
+          error={formError}
+          onClose={() => {
+            setShowEditModal(false);
+            setEditingTrainerId(null);
+          }}
+          onSubmit={handleUpdateTrainer}
+        />
       )}
 
     </main>

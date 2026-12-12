@@ -76,15 +76,20 @@ const updateTrainer = async (req, res) => {
         }
 
         const allowedFields = [
-            "fullName",
-            "email",
-            "phone",
-            "specialization",
-            "experience",
-            "salary",
-            "joiningDate",
-            "status"
-        ];
+    "fullName",
+    "email",
+    "phone",
+    "specialization",
+    "experience",
+    "salary",
+    "joiningDate",
+    "status",
+
+    // Trainer availability fields
+    "availableDays",
+    "workingHours",
+    "availabilityStatus"
+];
 
         const updateData = {};
 
