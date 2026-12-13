@@ -113,10 +113,10 @@ const rotateSession = async (refreshToken, req) => {
                 }
             }
         },
-        {
-            new: true,
-            runValidators: true
-        }
+       {
+          returnDocument: "after",
+          runValidators: true
+       }
     );
 
     if (session) {
@@ -196,7 +196,7 @@ const revokeSession = async (sessionId) => {
             }
         },
         {
-            new: true
+            returnDocument: "after"
         }
     );
 };
