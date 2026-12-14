@@ -8,6 +8,10 @@ import {
   getAllMembers,
   createMember,
 } from "@/services/adminService";
+import {
+  verifyEmail,
+  resendVerificationOTP,
+} from "@/services/authService";
 
 type MemberStatus = "all" | "active" | "inactive";
 
@@ -32,6 +36,17 @@ export default function MembersPage() {
   const [submitting, setSubmitting] = useState(false);
   const [createError, setCreateError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+
+  // Reception email-verification modal state
+  const [verificationMember, setVerificationMember] = useState<{
+    name: string;
+    email: string;
+  } | null>(null);
+  const [verificationOtp, setVerificationOtp] = useState("");
+  const [verificationSubmitting, setVerificationSubmitting] = useState(false);
+  const [resendingOtp, setResendingOtp] = useState(false);
+  const [verificationError, setVerificationError] = useState("");
+  const [verificationInfo, setVerificationInfo] = useState("");
 
   const [formData, setFormData] = useState({
     name: "",
@@ -189,8 +204,17 @@ export default function MembersPage() {
       });
 
       setShowAddForm(false);
-      setSuccessMessage(
-        response.message || "Member created successfully."
+      setSuccessMessage("");
+
+      // Open the reception verification modal for the newly created member.
+      setVerificationMember({
+        name: response.member.name || name,
+        email: response.member.email || email,
+      });
+      setVerificationOtp("");
+      setVerificationError("");
+      setVerificationInfo(
+        "A verification code has been sent to the member's email address. Ask the member to check their inbox."
       );
 
       // Show the newly created member in the directory.
@@ -199,7 +223,7 @@ export default function MembersPage() {
       setStatus("all");
       setPage(1);
 
-      // Force a fresh request even if filters are unchanged.
+      // Refresh the member directory.
       setRetryCount((count) => count + 1);
     } catch (err) {
       setCreateError(
@@ -209,6 +233,87 @@ export default function MembersPage() {
       );
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  function closeVerificationModal() {
+    if (verificationSubmitting || resendingOtp) return;
+
+    setVerificationMember(null);
+    setVerificationOtp("");
+    setVerificationError("");
+    setVerificationInfo("");
+  }
+
+  async function handleVerifyMemberEmail(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+
+    if (!verificationMember) return;
+
+    if (!/^\d{6}$/.test(verificationOtp)) {
+      setVerificationError("Please enter a valid 6-digit verification code.");
+      return;
+    }
+
+    setVerificationSubmitting(true);
+    setVerificationError("");
+    setVerificationInfo("");
+
+    try {
+      const response = await verifyEmail({
+        email: verificationMember.email,
+        otp: verificationOtp,
+      });
+
+      setSuccessMessage(
+        response.message ||
+          `${verificationMember.name}'s email has been verified successfully.`
+      );
+
+      setVerificationMember(null);
+      setVerificationOtp("");
+      setVerificationInfo("");
+
+      // Refresh the directory so the email status changes to Verified.
+      setRetryCount((count) => count + 1);
+    } catch (err) {
+      setVerificationError(
+        err instanceof Error
+          ? err.message
+          : "Unable to verify email. Please try again."
+      );
+    } finally {
+      setVerificationSubmitting(false);
+    }
+  }
+
+  async function handleResendMemberOTP() {
+    if (!verificationMember) return;
+
+    setResendingOtp(true);
+    setVerificationError("");
+    setVerificationInfo("");
+
+    try {
+      const response = await resendVerificationOTP({
+        email: verificationMember.email,
+      });
+
+      setVerificationInfo(
+        response.message ||
+          "If the account requires verification, a new code will be sent."
+      );
+      setVerificationOtp("");
+    } catch (err) {
+      setVerificationError(
+        err instanceof Error
+          ? err.message
+          : "Unable to resend verification code. Please try again."
+      );
+    } finally {
+      setResendingOtp(false);
     }
   }
 
@@ -541,6 +646,27 @@ export default function MembersPage() {
                                 ? "Verified"
                                 : "Pending"}
                             </span>
+
+                            {!member.isEmailVerified && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setVerificationMember({
+                                    name: member.name,
+                                    email: member.email,
+                                  });
+                                  setVerificationOtp("");
+                                  setVerificationError("");
+                                  setVerificationInfo(
+                                    "Ask the member to check their inbox and enter the 6-digit verification code."
+                                  );
+                                  setSuccessMessage("");
+                                }}
+                                className="ml-2 rounded-md border border-[#f47738]/40 px-2.5 py-1.5 text-xs font-semibold text-[#ff965f] transition hover:bg-[#f47738]/10"
+                              >
+                                Verify
+                              </button>
+                            )}
                           </td>
 
                           <td className="px-6 py-4 text-sm text-[#c5cbd3]">
@@ -586,6 +712,138 @@ export default function MembersPage() {
           )}
         </section>
       </div>
+
+      {/* Member Email Verification Modal */}
+      {verificationMember && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/70 px-4 py-6 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeVerificationModal();
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="verification-title"
+            className="my-auto w-full max-w-md rounded-2xl border border-[#3b444f] bg-[#252b33] p-6 shadow-2xl"
+          >
+            <div className="mb-5">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#f47738]/15 text-2xl text-[#f47738]">
+                ✉
+              </div>
+
+              <h2
+                id="verification-title"
+                className="text-2xl font-bold text-white"
+              >
+                Verify Member Email
+              </h2>
+
+              <p className="mt-2 text-sm leading-6 text-[#a5acb7]">
+                Ask the member to check their inbox and enter the 6-digit
+                verification code below.
+              </p>
+
+              <p className="mt-3 break-all text-sm font-semibold text-[#f47738]">
+                {verificationMember.name} · {verificationMember.email}
+              </p>
+            </div>
+
+            {verificationError && (
+              <div
+                role="alert"
+                className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
+              >
+                {verificationError}
+              </div>
+            )}
+
+            {verificationInfo && (
+              <div
+                role="status"
+                className="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300"
+              >
+                {verificationInfo}
+              </div>
+            )}
+
+            <form
+              onSubmit={handleVerifyMemberEmail}
+              className="space-y-5"
+            >
+              <div>
+                <label
+                  htmlFor="member-verification-otp"
+                  className="mb-2 block text-sm font-medium text-[#e1e5eb]"
+                >
+                  6-digit verification code
+                </label>
+
+                <input
+                  id="member-verification-otp"
+                  name="otp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  pattern="[0-9]{6}"
+                  required
+                  autoFocus
+                  value={verificationOtp}
+                  onChange={(event) =>
+                    setVerificationOtp(
+                      event.target.value.replace(/\D/g, "").slice(0, 6)
+                    )
+                  }
+                  placeholder="000000"
+                  className="w-full rounded-lg border border-[#454e5b] bg-[#1b2027] px-4 py-4 text-center text-2xl font-bold tracking-[0.5em] text-white outline-none transition placeholder:text-[#59616d] focus:border-[#f47738] focus:ring-2 focus:ring-[#f47738]/20"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={
+                  verificationSubmitting ||
+                  resendingOtp ||
+                  verificationOtp.length !== 6
+                }
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#f47738] px-5 py-3 font-semibold text-white transition hover:bg-[#e76527] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {verificationSubmitting
+                  ? "Verifying..."
+                  : "Verify Email"}
+              </button>
+            </form>
+
+            <div className="mt-5 flex flex-col gap-3 border-t border-[#3b444f] pt-5">
+              <p className="text-center text-xs text-[#929daa]">
+                Didn't receive the code? Check the spam folder or request a
+                new one.
+              </p>
+
+              <button
+                type="button"
+                onClick={handleResendMemberOTP}
+                disabled={resendingOtp || verificationSubmitting}
+                className="rounded-lg border border-[#454e5b] px-4 py-3 text-sm font-semibold text-[#e1e5eb] transition hover:bg-[#343c47] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {resendingOtp ? "Sending..." : "Resend Verification Code"}
+              </button>
+
+              <button
+                type="button"
+                onClick={closeVerificationModal}
+                disabled={verificationSubmitting || resendingOtp}
+                className="text-sm text-[#9ca3af] transition hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Continue Later
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* Add Member Modal */}
       {showAddForm && (

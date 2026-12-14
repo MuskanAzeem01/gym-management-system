@@ -62,6 +62,7 @@ const getAllMembers = async (req, res) => {
         } = req.query;
 
         const currentPage = Math.max(1, parseInt(page, 10) || 1);
+
         const perPage = Math.min(
             50,
             Math.max(1, parseInt(limit, 10) || 10)
@@ -220,10 +221,14 @@ const createMember = async (req, res) => {
             role: "member",
             isActive: true,
             isEmailVerified: false,
-            otpHash: hashedOTP,
-            otpExpiresAt: new Date(Date.now() + OTP_EXPIRY),
-            otpAttempts: 0,
-            otpLastSentAt: new Date()
+
+            // Correct field names according to User model
+            emailVerificationOTPHash: hashedOTP,
+            emailVerificationExpiresAt: new Date(
+                Date.now() + OTP_EXPIRY
+            ),
+            emailVerificationAttempts: 0,
+            emailVerificationLastSentAt: new Date()
         });
 
         await recordActivity({
@@ -247,7 +252,10 @@ const createMember = async (req, res) => {
                 `
             });
         } catch (emailError) {
-            console.error("Member verification email error:", emailError);
+            console.error(
+                "Member verification email error:",
+                emailError
+            );
 
             return res.status(503).json({
                 success: false,
@@ -441,12 +449,20 @@ const updateMember = async (req, res) => {
             phone: cleanPhone
         };
 
+        const updateOperation = {
+            $set: updateData
+        };
+
         if (emailChanged) {
-            updateData.isEmailVerified = false;
-            updateData.otpHash = undefined;
-            updateData.otpExpiresAt = undefined;
-            updateData.otpAttempts = 0;
-            updateData.otpLastSentAt = undefined;
+            updateOperation.$set.isEmailVerified = false;
+            updateOperation.$set.emailVerificationAttempts = 0;
+
+            // Remove old verification OTP safely
+            updateOperation.$unset = {
+                emailVerificationOTPHash: 1,
+                emailVerificationExpiresAt: 1,
+                emailVerificationLastSentAt: 1
+            };
         }
 
         const updatedMember = await User.findOneAndUpdate(
@@ -454,9 +470,7 @@ const updateMember = async (req, res) => {
                 _id: id,
                 role: "member"
             },
-            {
-                $set: updateData
-            },
+            updateOperation,
             {
                 new: true,
                 runValidators: true
