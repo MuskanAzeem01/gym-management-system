@@ -13,6 +13,7 @@ const passwordRoutes = require("./routes/passwordRoutes");
 const emailVerificationRoutes = require("./routes/emailVerificationRoutes");
 const csrfRoutes = require("./routes/csrfRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const attendanceRoutes = require("./routes/attendanceRoutes");
 
 // CSRF Middleware
 const {
@@ -106,6 +107,9 @@ app.use("/api/users", userRoutes);
 
 // Admin Management Routes
 app.use("/api/admin", adminRoutes);
+
+// Attendance Routes
+app.use("/api/attendance", attendanceRoutes);
 
 // Handle Unknown Routes
 app.use((req, res) => {
