@@ -7,8 +7,12 @@ const authRoutes = require("./routes/authRoutes");
 const sessionRoutes = require("./routes/sessionRoutes");
 const trainerRoutes = require("./routes/trainerRoutes");
 const trainerAssignmentRoutes = require("./routes/trainerAssignmentRoutes");
-const app = express();
 
+// Membership routes
+const membershipPlanRoutes = require("./routes/membershipPlanRoutes");
+const membershipRoutes = require("./routes/membershipRoutes");
+
+const app = express();
 
 // CORS Configuration
 app.use(
@@ -21,8 +25,7 @@ app.use(
 // Security and Parsing Middlewares
 app.use(express.json({ limit: "10kb" }));
 app.use(cookieParser());
-// Trainer-member assignment API
-app.use("/api/trainer-assignments", trainerAssignmentRoutes);
+
 // Health Check Route
 app.get("/", (req, res) => {
     res.status(200).json({
@@ -33,13 +36,15 @@ app.get("/", (req, res) => {
 
 // Authentication Routes
 app.use("/api/auth", authRoutes);
-
-// Session Management Routes
 app.use("/api/auth", sessionRoutes);
-//Trainer Routes
+
+// Trainer Routes
 app.use("/api/trainers", trainerRoutes);
-// Trainer-member assignment API
 app.use("/api/trainer-assignments", trainerAssignmentRoutes);
+
+// Membership Routes
+app.use("/api/membership-plans", membershipPlanRoutes);
+app.use("/api/memberships", membershipRoutes);
 
 // Handle Unknown Routes
 app.use((req, res) => {

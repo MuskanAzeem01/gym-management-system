@@ -5,6 +5,7 @@ import Link from "next/link";
 import TrainerFormModal, {
   type TrainerFormData,
 } from "@/components/trainers/TrainerFormModal";
+import Sidebar from "@/components/layout/Sidebar";
 
 // React hooks
 import { useEffect, useState } from "react";
@@ -245,79 +246,10 @@ export default function TrainersPage() {
       </div>
 
       {/* Sidebar */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border bg-surface transition-transform duration-300 lg:translate-x-0 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"
-          }`}
-      >
-        <div className="flex h-20 items-center gap-3 border-b border-border px-6">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary">
-            <FiActivity className="text-2xl text-background" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-wide">GymFlow</h1>
-            <p className="text-[10px] tracking-[0.2em] text-muted">
-              MANAGEMENT SYSTEM
-            </p>
-          </div>
-        </div>
-
-        <div className="px-5 pt-8">
-          <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-widest text-muted">
-            Workspace
-          </p>
-
-          <nav className="space-y-2">
-            <Link
-              href="/"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground"
-            >
-              <FiHome size={18} />
-              Overview
-            </Link>
-
-            <Link
-              href="/trainers"
-              className="flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/10 px-4 py-3 text-sm font-semibold text-primary"
-            >
-              <FiUsers size={18} />
-              Trainers
-              <span className="ml-auto h-2 w-2 rounded-full bg-primary" />
-            </Link>
-          </nav>
-
-          <p className="mb-4 mt-9 px-3 text-xs font-semibold uppercase tracking-widest text-muted">
-            Management
-          </p>
-
-          <div className="space-y-2">
-            <div className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted">
-              <FiCreditCard size={18} />
-              Memberships
-            </div>
-            <div className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted">
-              <FiDollarSign size={18} />
-              Payments
-            </div>
-            <div className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted">
-              <FiCalendar size={18} />
-              Scheduling
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-auto border-t border-border p-5">
-          <div className="flex items-center gap-3 rounded-xl bg-background p-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 font-bold text-primary">
-              A
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold">Gym Admin</p>
-              <p className="text-xs text-muted">Administrator</p>
-            </div>
-            <span className="ml-auto h-2 w-2 rounded-full bg-success" />
-          </div>
-        </div>
-      </aside>
+      <Sidebar
+  sidebarOpen={sidebarOpen}
+  setSidebarOpen={setSidebarOpen}
+/>
 
       {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
