@@ -5,6 +5,10 @@ const { verifyCSRFToken } = require("../services/csrfService");
 
 const CSRF_COOKIE_NAME = "csrfToken";
 
+// =====================================
+// CHECK TRUSTED ORIGIN
+// =====================================
+
 const isTrustedOrigin = (req) => {
     const allowedOrigin = process.env.FRONTEND_URL;
     const requestOrigin = req.get("Origin");
@@ -15,6 +19,10 @@ const isTrustedOrigin = (req) => {
         requestOrigin === allowedOrigin
     );
 };
+
+// =====================================
+// REQUIRE TRUSTED ORIGIN
+// =====================================
 
 const requireTrustedOrigin = (req, res, next) => {
     if (!isTrustedOrigin(req)) {
@@ -28,7 +36,20 @@ const requireTrustedOrigin = (req, res, next) => {
     next();
 };
 
+// =====================================
+// CSRF PROTECTION
+// =====================================
+
 const csrfProtection = (req, res, next) => {
+
+    // TEMPORARY: Skip CSRF only during local development
+    if (
+        process.env.NODE_ENV === "development" &&
+        process.env.DISABLE_CSRF === "true"
+    ) {
+        return next();
+    }
+
     const safeMethods = ["GET", "HEAD", "OPTIONS"];
 
     if (safeMethods.includes(req.method)) {
@@ -75,6 +96,10 @@ const csrfProtection = (req, res, next) => {
 
     next();
 };
+
+// =====================================
+// EXPORTS
+// =====================================
 
 module.exports = {
     CSRF_COOKIE_NAME,
