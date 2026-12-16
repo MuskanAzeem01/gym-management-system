@@ -78,7 +78,8 @@ api.interceptors.response.use(
         typeof window !== "undefined" &&
         window.location.pathname !== "/login"
       ) {
-        window.location.href = "/login";
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+                 window.location.href = "/login";    
       }
 
       return Promise.reject(refreshError);
