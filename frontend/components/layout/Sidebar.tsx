@@ -2,7 +2,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   FiActivity,
   FiHome,
@@ -10,7 +11,10 @@ import {
   FiCreditCard,
   FiDollarSign,
   FiCalendar,
+  FiLogOut,
 } from "react-icons/fi";
+
+import api from "@/lib/api";
 
 interface SidebarProps {
   sidebarOpen: boolean;
@@ -21,14 +25,36 @@ export default function Sidebar({
   sidebarOpen,
   setSidebarOpen,
 }: SidebarProps) {
-  // Current page ka route check karne ke liye
   const pathname = usePathname();
+  const router = useRouter();
 
-  // Active aur inactive links ke liye common styling
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+
   const getLinkClass = (path: string) =>
     pathname === path
       ? "flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/10 px-4 py-3 text-sm font-semibold text-primary"
       : "flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground";
+
+  // Logout current user
+  const handleLogout = async () => {
+    try {
+      setLoggingOut(true);
+      setLogoutError("");
+
+      await api.post("/auth/logout");
+
+      // Remove protected page from navigation history
+      router.replace("/login");
+      router.refresh();
+      setSidebarOpen(false);
+    } catch (error) {
+      console.error("Logout error:", error);
+      setLogoutError("Logout failed. Please try again.");
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   return (
     <aside
@@ -124,6 +150,22 @@ export default function Sidebar({
 
           <span className="ml-auto h-2 w-2 rounded-full bg-success" />
         </div>
+
+        {/* Logout Error */}
+        {logoutError && (
+          <p className="mt-3 text-xs text-red-400">{logoutError}</p>
+        )}
+
+        {/* Logout Button */}
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={loggingOut}
+          className="mt-4 flex w-full items-center justify-center gap-3 rounded-xl border border-border px-4 py-3 text-sm font-semibold text-muted transition hover:border-red-400/30 hover:bg-red-400/10 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <FiLogOut size={18} />
+          {loggingOut ? "Logging out..." : "Logout"}
+        </button>
       </div>
     </aside>
   );

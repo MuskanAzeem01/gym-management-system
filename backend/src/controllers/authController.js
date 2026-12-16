@@ -3,7 +3,11 @@ const User = require("../models/user");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
-const { createSession } = require("../services/sessionService");
+const {
+    createSession,
+    findSession,
+    revokeSession
+} = require("../services/sessionService");
 
 const ACCESS_TOKEN_EXPIRY = 15 * 60 * 1000;
 const REFRESH_TOKEN_EXPIRY = 7 * 24 * 60 * 60 * 1000;
@@ -102,7 +106,6 @@ const signup = async (req, res) => {
     }
 };
 
-
 // LOGIN
 const login = async (req, res) => {
     try {
@@ -149,10 +152,8 @@ const login = async (req, res) => {
             throw new Error("JWT_SECRET is not configured");
         }
 
-        // Create database session and refresh token
         const { refreshToken } = await createSession(user, req);
 
-        // Generate short-lived access token
         const accessToken = jwt.sign(
             {
                 sub: user._id.toString(),
@@ -164,13 +165,11 @@ const login = async (req, res) => {
             }
         );
 
-        // Set access token cookie
         res.cookie("accessToken", accessToken, {
             ...cookieOptions,
             maxAge: ACCESS_TOKEN_EXPIRY
         });
 
-        // Set refresh token cookie
         res.cookie("refreshToken", refreshToken, {
             ...cookieOptions,
             maxAge: REFRESH_TOKEN_EXPIRY
@@ -199,8 +198,68 @@ const login = async (req, res) => {
     }
 };
 
+// GET CURRENT LOGGED-IN USER
+const getCurrentUser = async (req, res) => {
+    try {
+        res.set("Cache-Control", "no-store");
+
+        return res.status(200).json({
+            success: true,
+            user: {
+                id: req.user._id,
+                name: req.user.name,
+                email: req.user.email,
+                role: req.user.role
+            }
+        });
+
+    } catch (error) {
+        console.error("Get Current User Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch current user."
+        });
+    }
+};
+
+// LOGOUT
+const logout = async (req, res) => {
+    try {
+        const refreshToken = req.cookies?.refreshToken;
+
+        if (refreshToken) {
+            const session = await findSession(refreshToken);
+
+            if (session) {
+                await revokeSession(session._id);
+            }
+        }
+
+        // Clear authentication cookies
+        res.clearCookie("accessToken", cookieOptions);
+        res.clearCookie("refreshToken", cookieOptions);
+
+        res.set("Cache-Control", "no-store");
+
+        return res.status(200).json({
+            success: true,
+            message: "Logout successful"
+        });
+
+    } catch (error) {
+        console.error("Logout Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to logout."
+        });
+    }
+};
 
 module.exports = {
     signup,
-    login
+    login,
+    getCurrentUser,
+    logout
 };
