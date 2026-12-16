@@ -12,14 +12,17 @@ const trainerAssignmentRoutes = require("./routes/trainerAssignmentRoutes");
 const membershipPlanRoutes = require("./routes/membershipPlanRoutes");
 const membershipRoutes = require("./routes/membershipRoutes");
 
+// Payment routes
+const paymentRoutes = require("./routes/paymentRoutes");
+
 const app = express();
 
 // CORS Configuration
 app.use(
-    cors({
-        origin: process.env.FRONTEND_URL || "http://localhost:3000",
-        credentials: true
-    })
+  cors({
+    origin: process.env.FRONTEND_URL || "http://localhost:3000",
+    credentials: true,
+  })
 );
 
 // Security and Parsing Middlewares
@@ -28,10 +31,10 @@ app.use(cookieParser());
 
 // Health Check Route
 app.get("/", (req, res) => {
-    res.status(200).json({
-        success: true,
-        message: "Gym Management API is running!"
-    });
+  res.status(200).json({
+    success: true,
+    message: "Gym Management API is running!",
+  });
 });
 
 // Authentication Routes
@@ -46,22 +49,25 @@ app.use("/api/trainer-assignments", trainerAssignmentRoutes);
 app.use("/api/membership-plans", membershipPlanRoutes);
 app.use("/api/memberships", membershipRoutes);
 
+// Payment Routes
+app.use("/api/payments", paymentRoutes);
+
 // Handle Unknown Routes
 app.use((req, res) => {
-    res.status(404).json({
-        success: false,
-        message: "API route not found"
-    });
+  res.status(404).json({
+    success: false,
+    message: "API route not found",
+  });
 });
 
 // Global Error Handler
 app.use((err, req, res, next) => {
-    console.error("Server Error:", err);
+  console.error("Server Error:", err);
 
-    res.status(500).json({
-        success: false,
-        message: "Internal server error"
-    });
+  res.status(500).json({
+    success: false,
+    message: "Internal server error",
+  });
 });
 
 module.exports = app;
