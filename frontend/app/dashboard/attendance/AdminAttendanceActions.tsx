@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
 
 import {
   generateGymQR,
@@ -23,18 +24,16 @@ export default function AdminAttendanceActions() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  const handleGenerateQR = async () => {
+  // Generate QR token
+  const handleGenerateQR = useCallback(async () => {
     setQrLoading(true);
     setError("");
-    setMessage("");
-    setQrToken("");
 
     try {
       const response = await generateGymQR();
 
       setQrToken(response.data.token);
       setQrExpiry(response.data.expiresAt);
-      setMessage("QR token generated successfully.");
     } catch (err) {
       setError(
         err instanceof Error
@@ -44,8 +43,20 @@ export default function AdminAttendanceActions() {
     } finally {
       setQrLoading(false);
     }
-  };
+  }, []);
 
+  // Automatically generate and refresh QR
+  useEffect(() => {
+    void handleGenerateQR();
+
+    const interval = window.setInterval(() => {
+      void handleGenerateQR();
+    }, 55000);
+
+    return () => window.clearInterval(interval);
+  }, [handleGenerateQR]);
+
+  // Manual attendance
   const handleManualAttendance = async (
     event: React.FormEvent<HTMLFormElement>
   ) => {
@@ -81,53 +92,62 @@ export default function AdminAttendanceActions() {
 
       {/* QR GENERATION */}
       <div className="rounded-2xl border border-border bg-surface p-6">
-        <h2 className="text-xl font-bold">
-          Gym QR Code
-        </h2>
+        <h2 className="text-xl font-bold">Gym QR Code</h2>
 
         <p className="mt-2 text-sm text-muted">
-          Generate a temporary QR attendance token.
+          Members can scan this QR code to mark their attendance.
         </p>
+
+        <div className="mt-5 flex flex-col items-center rounded-xl border border-border bg-background p-5">
+
+          {qrLoading && !qrToken ? (
+            <p className="text-sm text-muted">
+              Generating QR code...
+            </p>
+          ) : qrToken ? (
+            <>
+              <div className="rounded-xl bg-white p-4">
+                <QRCodeSVG
+                  value={qrToken}
+                  size={220}
+                  level="M"
+                  marginSize={2}
+                />
+              </div>
+
+              <p className="mt-4 text-sm font-semibold">
+                Gym Attendance QR
+              </p>
+
+              <p className="mt-2 text-center text-xs text-muted">
+                Expires: {new Date(qrExpiry).toLocaleTimeString()}
+              </p>
+
+              <p className="mt-2 text-xs text-green-500">
+                Automatically refreshes every 55 seconds.
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-muted">
+              QR code is not available.
+            </p>
+          )}
+
+        </div>
 
         <button
           type="button"
-          onClick={handleGenerateQR}
+          onClick={() => void handleGenerateQR()}
           disabled={qrLoading}
-          className="mt-5 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-5 w-full rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {qrLoading ? "Generating..." : "Generate QR Token"}
+          {qrLoading ? "Generating..." : "Generate New QR"}
         </button>
-
-        {qrToken && (
-          <div className="mt-5 rounded-xl border border-border bg-background p-4">
-            <p className="text-sm font-semibold">
-              Generated Token
-            </p>
-
-            <p className="mt-2 break-all text-sm text-muted">
-              {qrToken}
-            </p>
-
-            <p className="mt-3 text-xs text-muted">
-              Expires: {new Date(qrExpiry).toLocaleString()}
-            </p>
-
-            <button
-              type="button"
-              onClick={() => navigator.clipboard.writeText(qrToken)}
-              className="mt-4 rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:border-primary"
-            >
-              Copy Token
-            </button>
-          </div>
-        )}
       </div>
 
       {/* MANUAL ATTENDANCE */}
       <div className="rounded-2xl border border-border bg-surface p-6">
-        <h2 className="text-xl font-bold">
-          Manual Check-In
-        </h2>
+        <h2 className="text-xl font-bold">Manual Check-In</h2>
 
         <p className="mt-2 text-sm text-muted">
           Create an attendance record for a member.
@@ -161,9 +181,7 @@ export default function AdminAttendanceActions() {
               type="date"
               required
               value={attendanceDate}
-              onChange={(event) =>
-                setAttendanceDate(event.target.value)
-              }
+              onChange={(event) => setAttendanceDate(event.target.value)}
               className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
             />
           </div>
@@ -194,15 +212,15 @@ export default function AdminAttendanceActions() {
       </div>
 
       {message && (
-        <p className="rounded-xl border border-green-500/30 bg-green-500/10 p-3 text-sm text-green-600 lg:col-span-2">
+        <div className="rounded-xl border border-green-500/30 bg-green-500/10 p-4 text-sm text-green-500 lg:col-span-2">
           {message}
-        </p>
+        </div>
       )}
 
       {error && (
-        <p className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-500 lg:col-span-2">
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-500 lg:col-span-2">
           {error}
-        </p>
+        </div>
       )}
 
     </section>

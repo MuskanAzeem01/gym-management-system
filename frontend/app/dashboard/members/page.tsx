@@ -2,12 +2,15 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
+
 import {
   AdminMember,
   getAllMembers,
   createMember,
 } from "@/services/adminService";
+
 import {
   verifyEmail,
   resendVerificationOTP,
@@ -18,6 +21,8 @@ type MemberStatus = "all" | "active" | "inactive";
 const PAGE_SIZE = 10;
 
 export default function MembersPage() {
+  const pathname = usePathname();
+
   const [members, setMembers] = useState<AdminMember[]>([]);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -42,6 +47,7 @@ export default function MembersPage() {
     name: string;
     email: string;
   } | null>(null);
+
   const [verificationOtp, setVerificationOtp] = useState("");
   const [verificationSubmitting, setVerificationSubmitting] = useState(false);
   const [resendingOtp, setResendingOtp] = useState(false);
@@ -211,6 +217,7 @@ export default function MembersPage() {
         name: response.member.name || name,
         email: response.member.email || email,
       });
+
       setVerificationOtp("");
       setVerificationError("");
       setVerificationInfo(
@@ -305,6 +312,7 @@ export default function MembersPage() {
         response.message ||
           "If the account requires verification, a new code will be sent."
       );
+
       setVerificationOtp("");
     } catch (err) {
       setVerificationError(
@@ -375,10 +383,12 @@ export default function MembersPage() {
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f47738]/15 text-xl text-[#f47738]">
                 ♙
               </div>
+
               <div>
                 <p className="text-xs font-medium text-[#a5acb7]">
                   Total registered members
                 </p>
+
                 <p className="mt-0.5 text-2xl font-bold text-white">
                   {totalMembers}
                 </p>
@@ -394,6 +404,7 @@ export default function MembersPage() {
             className="flex items-start justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-4 text-sm text-emerald-300"
           >
             <p>{successMessage}</p>
+
             <button
               type="button"
               onClick={() => setSuccessMessage("")}
@@ -409,9 +420,11 @@ export default function MembersPage() {
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-[#363d47] bg-[#252b33] p-5">
             <p className="text-sm text-[#a5acb7]">Total members</p>
+
             <p className="mt-3 text-3xl font-bold text-white">
               {totalMembers}
             </p>
+
             <p className="mt-2 text-xs text-[#7f8997]">
               Registered member accounts
             </p>
@@ -419,9 +432,11 @@ export default function MembersPage() {
 
           <div className="rounded-xl border border-[#363d47] bg-[#252b33] p-5">
             <p className="text-sm text-[#a5acb7]">Current page</p>
+
             <p className="mt-3 text-3xl font-bold text-white">
               {members.length}
             </p>
+
             <p className="mt-2 text-xs text-[#7f8997]">
               Members currently displayed
             </p>
@@ -429,9 +444,11 @@ export default function MembersPage() {
 
           <div className="rounded-xl border border-[#363d47] bg-[#252b33] p-5">
             <p className="text-sm text-[#a5acb7]">Total pages</p>
+
             <p className="mt-3 text-3xl font-bold text-white">
               {totalPages}
             </p>
+
             <p className="mt-2 text-xs text-[#7f8997]">
               Based on current filters
             </p>
@@ -444,6 +461,7 @@ export default function MembersPage() {
             <h2 className="text-lg font-semibold text-white">
               Find a member
             </h2>
+
             <p className="mt-1 text-sm text-[#9ca3af]">
               Search by member name or email and filter by account status.
             </p>
@@ -512,6 +530,7 @@ export default function MembersPage() {
               <h2 className="text-lg font-semibold text-white">
                 Member directory
               </h2>
+
               <p className="mt-1 text-sm text-[#9ca3af]">
                 Member accounts and verification details.
               </p>
@@ -525,6 +544,7 @@ export default function MembersPage() {
           {loading ? (
             <div className="flex min-h-64 flex-col items-center justify-center">
               <div className="h-9 w-9 animate-spin rounded-full border-[3px] border-[#454e5b] border-t-[#f47738]" />
+
               <p className="mt-4 text-sm text-[#a5acb7]">
                 Loading members...
               </p>
@@ -534,12 +554,15 @@ export default function MembersPage() {
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10 text-xl text-red-400">
                 !
               </div>
+
               <h3 className="mt-4 font-semibold text-white">
                 Unable to load members
               </h3>
+
               <p className="mt-2 max-w-md text-sm text-[#a5acb7]">
                 {error}
               </p>
+
               <button
                 type="button"
                 onClick={() => setRetryCount((count) => count + 1)}
@@ -553,9 +576,11 @@ export default function MembersPage() {
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#1b2027] text-2xl text-[#f47738]">
                 ♙
               </div>
+
               <h3 className="mt-4 font-semibold text-white">
                 No members found
               </h3>
+
               <p className="mt-2 max-w-sm text-sm text-[#a5acb7]">
                 Try changing your search or selecting a different account status.
               </p>
@@ -592,7 +617,11 @@ export default function MembersPage() {
                               <div className="min-w-0">
                                 {memberId ? (
                                   <Link
-                                    href={`/dashboard/members/${encodeURIComponent(memberId)}`}
+                                    href={`${
+                                      pathname.startsWith("/admin")
+                                        ? "/admin/members"
+                                        : "/dashboard/members"
+                                    }/${encodeURIComponent(memberId)}`}
                                     aria-label={`View details for ${member.name}`}
                                     className="rounded-sm font-medium text-white transition hover:text-[#f47738] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f47738]"
                                   >
@@ -630,6 +659,7 @@ export default function MembersPage() {
                                     : "bg-[#9ca3af]"
                                 }`}
                               />
+
                               {member.isActive ? "Active" : "Inactive"}
                             </span>
                           </td>
@@ -655,11 +685,13 @@ export default function MembersPage() {
                                     name: member.name,
                                     email: member.email,
                                   });
+
                                   setVerificationOtp("");
                                   setVerificationError("");
                                   setVerificationInfo(
                                     "Ask the member to check their inbox and enter the 6-digit verification code."
                                   );
+
                                   setSuccessMessage("");
                                 }}
                                 className="ml-2 rounded-md border border-[#f47738]/40 px-2.5 py-1.5 text-xs font-semibold text-[#ff965f] transition hover:bg-[#f47738]/10"
@@ -866,12 +898,14 @@ export default function MembersPage() {
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#f47738]">
                   GymFlow Administration
                 </p>
+
                 <h2
                   id="add-member-title"
                   className="mt-2 text-2xl font-bold text-white"
                 >
                   Add New Member
                 </h2>
+
                 <p className="mt-1 text-sm text-[#a5acb7]">
                   Register a new member at the gym reception.
                 </p>
@@ -905,6 +939,7 @@ export default function MembersPage() {
                 >
                   Full name
                 </label>
+
                 <input
                   id="member-name"
                   name="name"
@@ -926,6 +961,7 @@ export default function MembersPage() {
                 >
                   Email address
                 </label>
+
                 <input
                   id="member-email"
                   name="email"
@@ -947,6 +983,7 @@ export default function MembersPage() {
                 >
                   Phone number
                 </label>
+
                 <input
                   id="member-phone"
                   name="phone"
@@ -968,6 +1005,7 @@ export default function MembersPage() {
                 >
                   Temporary password
                 </label>
+
                 <input
                   id="member-password"
                   name="password"
@@ -980,6 +1018,7 @@ export default function MembersPage() {
                   placeholder="At least 8 characters"
                   className="w-full rounded-lg border border-[#454e5b] bg-[#1b2027] px-4 py-3 text-sm text-white outline-none transition placeholder:text-[#788391] focus:border-[#f47738] focus:ring-2 focus:ring-[#f47738]/20"
                 />
+
                 <p className="mt-2 text-xs leading-5 text-[#929daa]">
                   The member should use this temporary password for their
                   initial login. Do not reuse another member's password.
@@ -990,6 +1029,7 @@ export default function MembersPage() {
                 <p className="text-sm font-medium text-[#e1e5eb]">
                   Email verification required
                 </p>
+
                 <p className="mt-1 text-xs leading-5 text-[#9ca3af]">
                   A verification email will be sent to the member after
                   registration. Their email will remain unverified until
@@ -1015,6 +1055,7 @@ export default function MembersPage() {
                   {submitting && (
                     <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
                   )}
+
                   {submitting ? "Creating member..." : "Create Member"}
                 </button>
               </div>

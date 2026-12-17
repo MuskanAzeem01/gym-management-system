@@ -1,7 +1,7 @@
-
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import {
@@ -29,6 +29,12 @@ type StatusAction = "deactivate" | "reactivate" | null;
 export default function MemberDetailsClient({
     memberId,
 }: MemberDetailsClientProps) {
+    const pathname = usePathname();
+
+    const membersPath = pathname.startsWith("/admin")
+        ? "/admin/members"
+        : "/dashboard/members";
+
     const [member, setMember] = useState<AdminMember | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -224,8 +230,8 @@ export default function MemberDetailsClient({
                 response.message || "Member updated successfully."
             );
 
-            // Refresh activity history after update
             setActivityPage(1);
+
             if (activityPage === 1) {
                 await fetchActivities();
             }
@@ -266,8 +272,8 @@ export default function MemberDetailsClient({
                         : "Member reactivated successfully.")
             );
 
-            // Refresh activity history
             setActivityPage(1);
+
             if (activityPage === 1) {
                 await fetchActivities();
             }
@@ -366,7 +372,7 @@ export default function MemberDetailsClient({
             <main className="min-h-screen bg-[#15191f] px-5 py-10 text-white">
                 <div className="mx-auto max-w-5xl">
                     <Link
-                        href="/dashboard/members"
+                        href={membersPath}
                         className="text-sm text-[#f47738] hover:underline"
                     >
                         ← Back to Members
@@ -399,7 +405,7 @@ export default function MemberDetailsClient({
             <div className="mx-auto max-w-5xl">
 
                 <Link
-                    href="/dashboard/members"
+                    href={membersPath}
                     className="text-sm text-[#f47738] hover:underline"
                 >
                     ← Back to Members

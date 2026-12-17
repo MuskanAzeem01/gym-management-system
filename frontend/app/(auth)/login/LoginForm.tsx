@@ -30,14 +30,20 @@ export default function LoginForm({ verified, reset = false }: LoginFormProps) {
     setLoading(true);
 
     try {
-      await login({
+      const response = await login({
         email: normalizedEmail,
         password,
       });
 
       // Authentication cookies are set automatically by the backend.
       // JWT is never stored in localStorage or sessionStorage.
-      router.replace("/dashboard");
+
+      // Redirect user according to their role.
+      if (response.user.role === "admin") {
+        router.replace("/admin/dashboard");
+      } else {
+        router.replace("/dashboard");
+      }
     } catch (err) {
       if (
         err instanceof ApiError &&

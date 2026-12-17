@@ -2,7 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { ApiError } from "@/services/api";
 import { getMyProfile } from "@/services/authService";
@@ -25,6 +25,7 @@ import type { ProfileUser } from "@/types/auth";
 
 export default function AttendancePage() {
   const router = useRouter();
+  const pathname = usePathname();
 
   const [user, setUser] = useState<ProfileUser | null>(null);
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
@@ -136,6 +137,14 @@ export default function AttendancePage() {
     return member?.name || "Unknown member";
   };
 
+  const handleBackToDashboard = () => {
+    if (pathname.startsWith("/admin")) {
+      router.push("/admin/dashboard");
+    } else {
+      router.push("/dashboard");
+    }
+  };
+
   return (
     <main className="min-h-screen bg-background px-6 py-10 text-foreground">
       <div className="mx-auto max-w-7xl">
@@ -159,7 +168,7 @@ export default function AttendancePage() {
 
           <button
             type="button"
-            onClick={() => router.push("/dashboard")}
+            onClick={handleBackToDashboard}
             className="rounded-xl border border-border px-5 py-2.5 text-sm font-semibold transition hover:border-primary hover:text-primary"
           >
             Back to Dashboard
