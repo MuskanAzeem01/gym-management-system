@@ -1,15 +1,10 @@
+
 "use client";
 
-// React hooks aur form event type
 import { useState, type FormEvent } from "react";
-
-// Next.js navigation
 import { useRouter } from "next/navigation";
-
-// Axios errors ko safely handle karne ke liye
 import axios from "axios";
 
-// React icons
 import {
   FiActivity,
   FiEye,
@@ -17,7 +12,7 @@ import {
   FiLock,
   FiMail,
   FiArrowRight,
-} from "react-icons/fi"; 
+} from "react-icons/fi";
 
 import api from "@/lib/api";
 
@@ -37,35 +32,60 @@ export default function LoginPage() {
       setLoading(true);
       setError("");
 
+      // Login API
       const response = await api.post("/auth/login", {
         email,
         password,
       });
 
-      if (response.data.success) {
-        router.push("/trainers");
+      if (!response.data.success) {
+        setError(response.data.message || "Login failed.");
+        return;
       }
+
+      // Logged-in user ki details hasil karo
+      const userResponse = await api.get("/auth/me");
+
+      // Different possible response structures handle karo
+      const payload = userResponse.data;
+
+      const user =
+        payload.user ||
+        payload.data?.user ||
+        payload.data ||
+        payload;
+
+      // User role check karo
+      const role = user?.role?.toLowerCase();
+
+      // Role ke mutabiq separate portal open karo
+      if (role === "admin") {
+        router.replace("/trainers");
+      } else if (role === "member") {
+        router.replace("/member-booking");
+      } else {
+        setError("Your account role is not authorized.");
+      }
+
     } catch (err: unknown) {
-  // Check karo ke error Axios se aaya hai
-  if (axios.isAxiosError(err)) {
-    setError(
-      err.response?.data?.message ||
-      "Login failed. Please check your credentials."
-    );
-  } else {
-    // Agar Axios error nahi hai
-    setError("Something went wrong. Please try again.");
-  }
-} finally {
-  setLoading(false);
-}
+      if (axios.isAxiosError(err)) {
+        setError(
+          err.response?.data?.message ||
+          "Login failed. Please check your credentials."
+        );
+      } else {
+        setError("Something went wrong. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
   };
+
   return (
     <main className="min-h-screen bg-background lg:grid lg:grid-cols-2">
 
       {/* LEFT SIDE - LOGIN FORM */}
       <section className="flex min-h-screen items-center justify-center px-6 py-12 sm:px-12">
-
         <div className="w-full max-w-md">
 
           <div className="mb-12 flex items-center gap-3">
@@ -80,7 +100,7 @@ export default function LoginPage() {
 
           <div className="mb-8">
             <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-primary">
-              Admin Portal
+              Secure Portal Access
             </p>
 
             <h1 className="text-3xl font-bold text-foreground sm:text-4xl">
@@ -88,7 +108,8 @@ export default function LoginPage() {
             </h1>
 
             <p className="mt-3 text-sm leading-6 text-muted">
-              Sign in to access your gym management dashboard.
+              Sign in to access your GymFlow account.
+              You will be redirected to your dashboard.
             </p>
           </div>
 
@@ -105,7 +126,7 @@ export default function LoginPage() {
                 <input
                   type="email"
                   required
-                  placeholder="admin@example.com"
+                  placeholder="Enter your email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full bg-transparent py-4 text-sm text-foreground outline-none placeholder:text-muted"
@@ -159,7 +180,7 @@ export default function LoginPage() {
           </form>
 
           <p className="mt-10 text-center text-xs text-muted">
-            Secure Admin Access · GymFlow © 2026
+            Secure Access · GymFlow © 2026
           </p>
 
         </div>
@@ -189,8 +210,8 @@ export default function LoginPage() {
 
           <p className="mt-6 max-w-md text-base leading-7 text-muted">
             Your complete gym management platform.
-            Manage trainers, members, memberships and
-            daily operations in one place.
+            Access your personalized dashboard and
+            manage your gym activities.
           </p>
 
           <div className="mt-12 grid grid-cols-2 gap-4">
@@ -211,7 +232,7 @@ export default function LoginPage() {
                 Secure Access
               </p>
               <p className="mt-1 text-xs text-muted">
-                Protected admin portal.
+                Protected user portals.
               </p>
             </div>
 

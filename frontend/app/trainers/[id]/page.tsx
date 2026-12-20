@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -19,7 +19,8 @@ import {
 
 import { getTrainerById, Trainer } from "@/lib/trainerApi";
 
-export default function TrainerProfilePage() {
+// Main trainer profile content
+function TrainerProfileContent() {
   const params = useParams();
   const router = useRouter();
 
@@ -27,9 +28,7 @@ export default function TrainerProfilePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Fetch trainer details using the dynamic route ID
-
-
+  // Fetch trainer details using dynamic route ID
   useEffect(() => {
   let isMounted = true;
 
@@ -37,11 +36,20 @@ export default function TrainerProfilePage() {
     try {
       setError("");
 
-      const result = await getTrainerById(params.id as string);
+      const trainerId = params.id as string;
+
+      if (!trainerId) {
+        if (isMounted) {
+          setError("Trainer ID is missing.");
+          setLoading(false);
+        }
+        return;
+      }
+
+      const result = await getTrainerById(trainerId);
 
       const trainerData = result.data || result.trainer || result;
 
-      // Update state only if component is still mounted
       if (isMounted) {
         setTrainer(trainerData);
       }
@@ -58,16 +66,12 @@ export default function TrainerProfilePage() {
     }
   };
 
-  if (params.id) {
-    fetchTrainer();
-  }
+  fetchTrainer();
 
-  // Prevent state updates after component unmounts
   return () => {
     isMounted = false;
   };
 }, [params.id]);
-  
 
   // Loading state
   if (loading) {
@@ -83,7 +87,10 @@ export default function TrainerProfilePage() {
   if (error || !trainer) {
     return (
       <main className="min-h-screen bg-[#15191F] flex flex-col items-center justify-center text-[#F4F5F7] px-5">
-        <p className="text-red-400 mb-4">{error || "Trainer not found."}</p>
+        <p className="text-red-400 mb-4">
+          {error || "Trainer not found."}
+        </p>
+
         <Link
           href="/trainers"
           className="bg-[#F47738] text-white px-5 py-3 rounded-xl"
@@ -94,6 +101,7 @@ export default function TrainerProfilePage() {
     );
   }
 
+  // Trainer professional information cards
   const infoCards = [
     {
       label: "Specialization",
@@ -126,7 +134,8 @@ export default function TrainerProfilePage() {
           href="/trainers"
           className="inline-flex items-center gap-2 text-[#9CA3AF] hover:text-[#F47738] mb-8 transition"
         >
-          <FiArrowLeft /> Back to Trainers
+          <FiArrowLeft />
+          Back to Trainers
         </Link>
 
         {/* Profile header */}
@@ -147,26 +156,30 @@ export default function TrainerProfilePage() {
               </p>
 
               <div className="flex flex-wrap gap-2 mt-4">
-                <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                  trainer.status === "Active"
-                    ? "bg-[#22C58B]/15 text-[#22C58B]"
-                    : "bg-red-500/15 text-red-400"
-                }`}>
+                <span
+                  className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                    trainer.status === "Active"
+                      ? "bg-[#22C58B]/15 text-[#22C58B]"
+                      : "bg-red-500/15 text-red-400"
+                  }`}
+                >
                   {trainer.status}
                 </span>
 
-                <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                  trainer.availabilityStatus === "Available"
-                    ? "bg-[#22C58B]/15 text-[#22C58B]"
-                    : "bg-[#E6A23C]/15 text-[#E6A23C]"
-                }`}>
+                <span
+                  className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                    trainer.availabilityStatus === "Available"
+                      ? "bg-[#22C58B]/15 text-[#22C58B]"
+                      : "bg-[#E6A23C]/15 text-[#E6A23C]"
+                  }`}
+                >
                   {trainer.availabilityStatus || "Not Set"}
                 </span>
               </div>
             </div>
 
             <button
-              onClick={() => router.push(`/trainers`)}
+              onClick={() => router.push("/trainers")}
               className="bg-[#F47738] hover:bg-[#e56629] text-white px-5 py-3 rounded-xl font-semibold transition"
             >
               Back to List
@@ -177,21 +190,39 @@ export default function TrainerProfilePage() {
 
         {/* Personal information */}
         <section className="mb-6">
-          <h2 className="text-xl font-bold mb-4">Trainer Information</h2>
+          <h2 className="text-xl font-bold mb-4">
+            Trainer Information
+          </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {[
-              { label: "Email Address", value: trainer.email, icon: <FiMail /> },
-              { label: "Phone Number", value: trainer.phone, icon: <FiPhone /> },
+              {
+                label: "Email Address",
+                value: trainer.email,
+                icon: <FiMail />,
+              },
+              {
+                label: "Phone Number",
+                value: trainer.phone,
+                icon: <FiPhone />,
+              },
             ].map((item) => (
               <div
                 key={item.label}
                 className="bg-[#252B33] border border-[#363D47] rounded-xl p-5 flex items-center gap-4"
               >
-                <div className="text-[#F47738] text-xl">{item.icon}</div>
+                <div className="text-[#F47738] text-xl">
+                  {item.icon}
+                </div>
+
                 <div className="min-w-0">
-                  <p className="text-[#9CA3AF] text-sm">{item.label}</p>
-                  <p className="font-medium break-all">{item.value}</p>
+                  <p className="text-[#9CA3AF] text-sm">
+                    {item.label}
+                  </p>
+
+                  <p className="font-medium break-all">
+                    {item.value}
+                  </p>
                 </div>
               </div>
             ))}
@@ -200,7 +231,9 @@ export default function TrainerProfilePage() {
 
         {/* Professional details */}
         <section className="mb-6">
-          <h2 className="text-xl font-bold mb-4">Professional Details</h2>
+          <h2 className="text-xl font-bold mb-4">
+            Professional Details
+          </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {infoCards.map((item) => (
@@ -208,22 +241,35 @@ export default function TrainerProfilePage() {
                 key={item.label}
                 className="bg-[#252B33] border border-[#363D47] rounded-xl p-5"
               >
-                <div className="text-[#F47738] text-xl mb-3">{item.icon}</div>
-                <p className="text-[#9CA3AF] text-sm">{item.label}</p>
-                <p className="font-semibold mt-1 wrap-break-word">{item.value}</p>
+                <div className="text-[#F47738] text-xl mb-3">
+                  {item.icon}
+                </div>
+
+                <p className="text-[#9CA3AF] text-sm">
+                  {item.label}
+                </p>
+
+                <p className="font-semibold mt-1 wrap-break-word">
+                  {item.value}
+                </p>
               </div>
             ))}
           </div>
         </section>
 
-        {/* Availability */}
+        {/* Trainer availability */}
         <section className="bg-[#252B33] border border-[#363D47] rounded-2xl p-6">
           <div className="flex items-center gap-3 mb-5">
             <FiClock className="text-[#F47738] text-xl" />
-            <h2 className="text-xl font-bold">Trainer Availability</h2>
+
+            <h2 className="text-xl font-bold">
+              Trainer Availability
+            </h2>
           </div>
 
-          <p className="text-[#9CA3AF] text-sm mb-3">Available Working Days</p>
+          <p className="text-[#9CA3AF] text-sm mb-3">
+            Available Working Days
+          </p>
 
           <div className="flex flex-wrap gap-2 mb-6">
             {trainer.availableDays?.length ? (
@@ -236,12 +282,16 @@ export default function TrainerProfilePage() {
                 </span>
               ))
             ) : (
-              <p className="text-[#9CA3AF]">No working days added.</p>
+              <p className="text-[#9CA3AF]">
+                No working days added.
+              </p>
             )}
           </div>
 
           <div className="border-t border-[#363D47] pt-5">
-            <p className="text-[#9CA3AF] text-sm mb-2">Working Hours</p>
+            <p className="text-[#9CA3AF] text-sm mb-2">
+              Working Hours
+            </p>
 
             <p className="font-semibold">
               {trainer.workingHours?.startTime || "09:00"}
@@ -253,5 +303,23 @@ export default function TrainerProfilePage() {
 
       </div>
     </main>
+  );
+}
+
+// Suspense wrapper for Next.js dynamic route hooks
+export default function TrainerProfilePage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-[#15191F] flex items-center justify-center text-[#F4F5F7]">
+          <FiRefreshCw className="animate-spin text-[#F47738] text-3xl" />
+          <span className="ml-3">
+            Loading trainer profile...
+          </span>
+        </main>
+      }
+    >
+      <TrainerProfileContent />
+    </Suspense>
   );
 }

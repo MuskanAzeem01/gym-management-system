@@ -11,7 +11,6 @@ import Sidebar from "@/components/layout/Sidebar";
 import { useEffect, useState } from "react";
 import {
   FiActivity,
-  FiHome,
   FiUsers,
   FiUserPlus,
   FiSearch,
@@ -21,9 +20,6 @@ import {
   FiRefreshCw,
   FiMenu,
   FiX,
-  FiCreditCard,
-  FiCalendar,
-  FiDollarSign,
   FiPlus,
   FiUser,
 } from "react-icons/fi";

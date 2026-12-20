@@ -16,25 +16,32 @@ const {
 
 const router = express.Router();
 
-// Protect all membership routes
+// All membership routes require authentication
 router.use(protect);
 
-// Only admin can manage memberships
-router.use(authorize("admin"));
+// Admin: Assign membership
+router.post("/assign", authorize("admin"), assignMembership);
 
-// Assign membership to a member
-router.post("/assign", assignMembership);
+// Admin: View all memberships
+router.get("/", authorize("admin"), getAllMemberships);
 
-// Get all memberships
-router.get("/", getAllMemberships);
+// Admin or Member: View memberships
+router.get(
+    "/member/:memberId",
+    authorize("admin", "member"),
+    getMemberMemberships
+);
 
-// Get memberships of a specific member
-router.get("/member/:memberId", getMemberMemberships);
+// Admin: Renew membership
+router.patch("/:id/renew", authorize("admin"), renewMembership);
 
-// Renew membership
-router.patch("/:id/renew", renewMembership);
-
-// Cancel membership
-router.patch("/:id/cancel", cancelMembership);
+// Admin: Cancel membership
+router.patch("/:id/cancel", authorize("admin"), cancelMembership);
+//member
+router.get(
+    "/member/:memberId",
+    authorize("admin", "member"),
+    getMemberMemberships
+);
 
 module.exports = router;

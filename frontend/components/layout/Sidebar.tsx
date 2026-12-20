@@ -3,7 +3,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
 import {
   FiActivity,
   FiHome,
@@ -12,10 +13,21 @@ import {
   FiDollarSign,
   FiCalendar,
   FiLogOut,
+  FiBookOpen,
+  FiUser,
 } from "react-icons/fi";
 
 import api from "@/lib/api";
 
+// Logged-in user interface
+interface UserProfile {
+  name?: string;
+  fullName?: string;
+  email?: string;
+  role?: string;
+}
+
+// Sidebar props
 interface SidebarProps {
   sidebarOpen: boolean;
   setSidebarOpen: (open: boolean) => void;
@@ -30,11 +42,52 @@ export default function Sidebar({
 
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
+  const [user, setUser] = useState<UserProfile | null>(null);
 
+  // Check which portal is currently open
+  const isMemberPortal = pathname.startsWith("/member");
+
+  // Fetch logged-in user details
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchUser = async () => {
+      try {
+        const response = await api.get("/auth/me");
+
+        const payload = response.data;
+
+        const userData =
+          payload.user ||
+          payload.data?.user ||
+          payload.data ||
+          payload;
+
+        if (isMounted) {
+          setUser(userData);
+        }
+      } catch (error) {
+        console.error("Unable to load sidebar user:", error);
+      }
+    };
+
+    fetchUser();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Display active navigation link
   const getLinkClass = (path: string) =>
     pathname === path
       ? "flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/10 px-4 py-3 text-sm font-semibold text-primary"
       : "flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground";
+
+  // Close sidebar after navigation
+  const closeSidebar = () => {
+    setSidebarOpen(false);
+  };
 
   // Logout current user
   const handleLogout = async () => {
@@ -44,7 +97,6 @@ export default function Sidebar({
 
       await api.post("/auth/logout");
 
-      // Remove protected page from navigation history
       router.replace("/login");
       router.refresh();
       setSidebarOpen(false);
@@ -55,6 +107,21 @@ export default function Sidebar({
       setLoggingOut(false);
     }
   };
+
+  // Get user display name
+  const displayName =
+    user?.name ||
+    user?.fullName ||
+    user?.email?.split("@")[0] ||
+    (isMemberPortal ? "Member" : "Gym Admin");
+
+  // Get profile initials
+  const initials = displayName
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .substring(0, 2)
+    .toUpperCase();
 
   return (
     <aside
@@ -71,81 +138,133 @@ export default function Sidebar({
         <div>
           <h1 className="text-xl font-bold tracking-wide">GymFlow</h1>
           <p className="text-[10px] tracking-[0.2em] text-muted">
-            MANAGEMENT SYSTEM
+            {isMemberPortal ? "MEMBER PORTAL" : "ADMIN PORTAL"}
           </p>
         </div>
       </div>
 
-      {/* Navigation Links */}
-      <div className="px-5 pt-8">
-        <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-widest text-muted">
-          Workspace
-        </p>
+      {/* MEMBER NAVIGATION */}
+      {isMemberPortal ? (
+        <div className="px-5 pt-8">
+          <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-widest text-muted">
+            Member Workspace
+          </p>
 
-        <nav className="space-y-2">
-          <Link
-            href="/"
-            className={getLinkClass("/")}
-            onClick={() => setSidebarOpen(false)}
-          >
-            <FiHome size={18} />
-            Overview
-          </Link>
+          <nav className="space-y-2">
+            <Link
+              href="/member-booking"
+              className={getLinkClass("/member-booking")}
+              onClick={closeSidebar}
+            >
+              <FiHome size={18} />
+              My Dashboard
+            </Link>
 
-          <Link
-            href="/trainers"
-            className={getLinkClass("/trainers")}
-            onClick={() => setSidebarOpen(false)}
-          >
-            <FiUsers size={18} />
-            Trainers
-          </Link>
-        </nav>
+            <Link
+              href="/member-booking#classes"
+              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground"
+              onClick={closeSidebar}
+            >
+              <FiCalendar size={18} />
+              Browse Classes
+            </Link>
 
-        <p className="mb-4 mt-9 px-3 text-xs font-semibold uppercase tracking-widest text-muted">
-          Management
-        </p>
+            <Link
+              href="/member-booking#my-bookings"
+              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground"
+              onClick={closeSidebar}
+            >
+              <FiBookOpen size={18} />
+              My Bookings
+            </Link>
 
-        <nav className="space-y-2">
-          <Link
-            href="/memberships"
-            className={getLinkClass("/memberships")}
-            onClick={() => setSidebarOpen(false)}
-          >
-            <FiCreditCard size={18} />
-            Memberships
-          </Link>
+            <Link
+              href="/member-booking#profile"
+              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground"
+              onClick={closeSidebar}
+            >
+              <FiUser size={18} />
+              My Profile
+            </Link>
+          </nav>
+        </div>
+      ) : (
+        /* ADMIN NAVIGATION */
+        <div className="px-5 pt-8">
+          <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-widest text-muted">
+            Workspace
+          </p>
 
-          <Link
-            href="/payments"
-            className={getLinkClass("/payments")}
-            onClick={() => setSidebarOpen(false)}
-          >
-            <FiDollarSign size={18} />
-            Payments
-          </Link>
+          <nav className="space-y-2">
+            <Link
+              href="/"
+              className={getLinkClass("/")}
+              onClick={closeSidebar}
+            >
+              <FiHome size={18} />
+              Overview
+            </Link>
 
-          <Link
-            href="/scheduling"
-            className={getLinkClass("/scheduling")}
-            onClick={() => setSidebarOpen(false)}
-          >
-            <FiCalendar size={18} />
-            Scheduling
-          </Link>
-        </nav>
-      </div>
+            <Link
+              href="/trainers"
+              className={getLinkClass("/trainers")}
+              onClick={closeSidebar}
+            >
+              <FiUsers size={18} />
+              Trainers
+            </Link>
+          </nav>
 
-      {/* Admin Profile */}
+          <p className="mb-4 mt-9 px-3 text-xs font-semibold uppercase tracking-widest text-muted">
+            Management
+          </p>
+
+          <nav className="space-y-2">
+            <Link
+              href="/memberships"
+              className={getLinkClass("/memberships")}
+              onClick={closeSidebar}
+            >
+              <FiCreditCard size={18} />
+              Memberships
+            </Link>
+
+            <Link
+              href="/payments"
+              className={getLinkClass("/payments")}
+              onClick={closeSidebar}
+            >
+              <FiDollarSign size={18} />
+              Payments
+            </Link>
+
+            <Link
+              href="/booking"
+              className={getLinkClass("/booking")}
+              onClick={closeSidebar}
+            >
+              <FiCalendar size={18} />
+              Bookings
+            </Link>
+          </nav>
+        </div>
+      )}
+
+      {/* USER PROFILE AND LOGOUT */}
       <div className="mt-auto border-t border-border p-5">
         <div className="flex items-center gap-3 rounded-xl bg-background p-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 font-bold text-primary">
-            A
+            {initials}
           </div>
 
           <div className="min-w-0">
-            <p className="text-sm font-semibold">Gym Admin</p>
-            <p className="text-xs text-muted">Administrator</p>
+            <p className="truncate text-sm font-semibold">
+              {displayName}
+            </p>
+
+            <p className="text-xs text-muted">
+              {isMemberPortal ? "Member" : "Administrator"}
+            </p>
           </div>
 
           <span className="ml-auto h-2 w-2 rounded-full bg-success" />
@@ -153,7 +272,9 @@ export default function Sidebar({
 
         {/* Logout Error */}
         {logoutError && (
-          <p className="mt-3 text-xs text-red-400">{logoutError}</p>
+          <p className="mt-3 text-xs text-red-400">
+            {logoutError}
+          </p>
         )}
 
         {/* Logout Button */}

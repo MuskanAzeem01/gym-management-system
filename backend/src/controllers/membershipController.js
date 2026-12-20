@@ -119,11 +119,43 @@ const getAllMemberships = async (req, res) => {
     }
 };
 
+
+const mongoose = require("mongoose");
+
 // Get memberships of one member
 const getMemberMemberships = async (req, res) => {
     try {
+        const { memberId } = req.params;
+
+        // Validate member ID
+        if (!mongoose.Types.ObjectId.isValid(memberId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid member ID"
+            });
+        }
+
+        // Members can only access their own memberships
+        if (
+            req.user.role === "member" &&
+            req.user._id.toString() !== memberId
+        ) {
+            return res.status(403).json({
+                success: false,
+                message: "You can only view your own memberships"
+            });
+        }
+
+        // Only admin and member are allowed
+        if (!["admin", "member"].includes(req.user.role)) {
+            return res.status(403).json({
+                success: false,
+                message: "You do not have permission to view memberships"
+            });
+        }
+
         const memberships = await Membership.find({
-            member: req.params.memberId
+            member: memberId
         })
             .populate("plan", "name durationDays price")
             .sort({ createdAt: -1 });
@@ -139,12 +171,13 @@ const getMemberMemberships = async (req, res) => {
         });
 
     } catch (error) {
-        res.status(400).json({
+        res.status(500).json({
             success: false,
             message: error.message
         });
     }
 };
+
 
 // Renew an existing membership
 const renewMembership = async (req, res) => {
