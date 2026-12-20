@@ -1,4 +1,3 @@
-
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 const CSRF_ENDPOINT = "/auth/csrf-token";
@@ -143,7 +142,7 @@ async function sendRequestWithCSRFRecovery(
   endpoint: string,
   options: RequestInit
 ): Promise<Response> {
-  let response = await sendRequest(endpoint, options);
+  const response = await sendRequest(endpoint, options);
 
   if (response.status !== 403) {
     return response;

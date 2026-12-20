@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -12,7 +11,9 @@ import {
 export default function AdminAttendanceActions() {
   const [qrToken, setQrToken] = useState("");
   const [qrExpiry, setQrExpiry] = useState("");
-  const [qrLoading, setQrLoading] = useState(false);
+
+  // Starts as true because the QR is requested as soon as the page mounts.
+  const [qrLoading, setQrLoading] = useState(true);
 
   const [memberId, setMemberId] = useState("");
   const [attendanceDate, setAttendanceDate] = useState(
@@ -24,11 +25,8 @@ export default function AdminAttendanceActions() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  // Generate QR token
-  const handleGenerateQR = useCallback(async () => {
-    setQrLoading(true);
-    setError("");
-
+  // Fetch a QR token (used by the "Generate New QR" button)
+  const requestQR = useCallback(async () => {
     try {
       const response = await generateGymQR();
 
@@ -45,16 +43,53 @@ export default function AdminAttendanceActions() {
     }
   }, []);
 
+  // Generate QR token (button click)
+  const handleGenerateQR = useCallback(async () => {
+    setQrLoading(true);
+    setError("");
+
+    await requestQR();
+  }, [requestQR]);
+
   // Automatically generate and refresh QR
   useEffect(() => {
-    void handleGenerateQR();
+    let active = true;
 
+    const loadQR = async () => {
+      try {
+        const response = await generateGymQR();
+        if (!active) return;
+
+        setQrToken(response.data.token);
+        setQrExpiry(response.data.expiresAt);
+      } catch (err) {
+        if (!active) return;
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to generate QR token."
+        );
+      } finally {
+        if (active) setQrLoading(false);
+      }
+    };
+
+    // First load (qrLoading is already true initially)
+    void loadQR();
+
+    // Auto-refresh every 55 seconds
     const interval = window.setInterval(() => {
-      void handleGenerateQR();
+      setQrLoading(true);
+      setError("");
+      void loadQR();
     }, 55000);
 
-    return () => window.clearInterval(interval);
-  }, [handleGenerateQR]);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, []);
 
   // Manual attendance
   const handleManualAttendance = async (

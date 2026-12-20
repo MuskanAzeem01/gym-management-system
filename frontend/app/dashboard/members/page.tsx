@@ -1,9 +1,8 @@
-
 "use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
 import {
   AdminMember,
@@ -32,9 +31,27 @@ export default function MembersPage() {
   const [totalMembers, setTotalMembers] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  // Incremented to force the member list to reload.
   const [retryCount, setRetryCount] = useState(0);
+
+  // Identifies the current request. Whenever search, status, page or
+  // retryCount changes, this key changes and a new request starts.
+  const requestKey = JSON.stringify([search, status, page, retryCount]);
+
+  // The key of the request that has finished loading.
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+
+  // The error from a request, together with the key it belongs to.
+  const [loadError, setLoadError] = useState<{
+    key: string;
+    message: string;
+  } | null>(null);
+
+  // Loading while the current request has not finished yet.
+  const loading = loadedKey !== requestKey;
+
+  // Only show an error that belongs to the current request.
+  const error = loadError?.key === requestKey ? loadError.message : "";
 
   // Add member form state
   const [showAddForm, setShowAddForm] = useState(false);
@@ -61,11 +78,10 @@ export default function MembersPage() {
     password: "",
   });
 
-  const loadMembers = useCallback(
-    async (ignore: () => boolean) => {
-      setLoading(true);
-      setError("");
+  useEffect(() => {
+    let cancelled = false;
 
+    const loadMembers = async () => {
       try {
         const response = await getAllMembers({
           search,
@@ -74,39 +90,37 @@ export default function MembersPage() {
           limit: PAGE_SIZE,
         });
 
-        if (ignore()) return;
+        if (cancelled) return;
 
         setMembers(response.members);
         setTotalMembers(response.pagination.totalMembers);
         setTotalPages(response.pagination.totalPages);
+        setLoadError(null);
       } catch (err) {
-        if (ignore()) return;
+        if (cancelled) return;
 
         setMembers([]);
         setTotalMembers(0);
         setTotalPages(0);
 
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Unable to load members. Please try again."
-        );
+        setLoadError({
+          key: requestKey,
+          message:
+            err instanceof Error
+              ? err.message
+              : "Unable to load members. Please try again.",
+        });
       } finally {
-        if (!ignore()) setLoading(false);
+        if (!cancelled) setLoadedKey(requestKey);
       }
-    },
-    [search, status, page, retryCount]
-  );
+    };
 
-  useEffect(() => {
-    let cancelled = false;
-
-    loadMembers(() => cancelled);
+    void loadMembers();
 
     return () => {
       cancelled = true;
     };
-  }, [loadMembers]);
+  }, [requestKey, search, status, page]);
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -851,7 +865,7 @@ export default function MembersPage() {
 
             <div className="mt-5 flex flex-col gap-3 border-t border-[#3b444f] pt-5">
               <p className="text-center text-xs text-[#929daa]">
-                Didn't receive the code? Check the spam folder or request a
+                Didn&apos;t receive the code? Check the spam folder or request a
                 new one.
               </p>
 
@@ -1021,7 +1035,7 @@ export default function MembersPage() {
 
                 <p className="mt-2 text-xs leading-5 text-[#929daa]">
                   The member should use this temporary password for their
-                  initial login. Do not reuse another member's password.
+                  initial login. Do not reuse another member&apos;s password.
                 </p>
               </div>
 

@@ -195,7 +195,7 @@ export default function QRScanner() {
         <ol className="mt-3 space-y-2 text-sm text-muted">
           <li>1. Open the live QR code on the admin screen.</li>
           <li>2. Click Start Camera Scanner below.</li>
-          <li>3. Show your phone's QR code in front of the laptop camera.</li>
+          <li>3. Show your phone&apos;s QR code in front of the laptop camera.</li>
           <li>4. Keep the complete QR visible and hold your phone steady.</li>
           <li>5. Wait for the success message. No extra button is needed.</li>
         </ol>

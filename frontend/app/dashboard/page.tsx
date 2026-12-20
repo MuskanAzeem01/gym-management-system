@@ -76,7 +76,9 @@ export default function DashboardPage() {
   if (!user) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background px-6 text-foreground">
-        <p className="text-sm text-red-400">{error || "Dashboard unavailable."}</p>
+        <p className="text-sm text-red-400">
+          {error || "Dashboard unavailable."}
+        </p>
       </main>
     );
   }
@@ -86,6 +88,7 @@ export default function DashboardPage() {
     { href: "/dashboard/profile", label: "My Profile", icon: "◉" },
     { href: "/dashboard/attendance", label: "Attendance History", icon: "▤" },
     { href: "/dashboard/attendance/scan", label: "QR Attendance", icon: "▦" },
+    { href: "/dashboard/workouts", label: "My Workouts", icon: "🏋️" },
   ];
 
   return (
@@ -101,7 +104,9 @@ export default function DashboardPage() {
           <aside className="fixed inset-y-0 left-0 z-50 flex w-[285px] flex-col border-r border-border bg-surface shadow-2xl">
             <div className="flex items-center justify-between border-b border-border px-5 py-6">
               <div>
-                <p className="text-xl font-black tracking-[0.2em] text-primary">GYMFLOW</p>
+                <p className="text-xl font-black tracking-[0.2em] text-primary">
+                  GYMFLOW
+                </p>
                 <p className="mt-1 text-xs text-muted">Member workspace</p>
               </div>
               <button
@@ -120,7 +125,9 @@ export default function DashboardPage() {
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold">{user.name}</p>
-                  <p className="mt-1 text-xs capitalize text-teal-400">{user.role}</p>
+                  <p className="mt-1 text-xs capitalize text-teal-400">
+                    {user.role}
+                  </p>
                 </div>
               </div>
             </div>
@@ -177,7 +184,9 @@ export default function DashboardPage() {
             </button>
 
             <div>
-              <p className="text-xs font-black tracking-[0.2em] text-primary">GYMFLOW</p>
+              <p className="text-xs font-black tracking-[0.2em] text-primary">
+                GYMFLOW
+              </p>
               <p className="text-sm font-bold">Member Dashboard</p>
             </div>
           </div>
@@ -189,12 +198,17 @@ export default function DashboardPage() {
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-sm font-bold text-primary">
               {user.name.charAt(0).toUpperCase()}
             </span>
-            <span className="hidden text-sm font-semibold sm:inline">Profile</span>
+            <span className="hidden text-sm font-semibold sm:inline">
+              Profile
+            </span>
           </Link>
         </header>
 
         {error && (
-          <p role="alert" className="mt-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400">
+          <p
+            role="alert"
+            className="mt-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400"
+          >
             {error}
           </p>
         )}
@@ -232,10 +246,10 @@ export default function DashboardPage() {
                   Scan QR for Attendance
                 </Link>
                 <Link
-                  href="/dashboard/attendance"
+                  href="/dashboard/workouts"
                   className="rounded-xl border border-white/25 bg-white/10 px-6 py-3 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/20"
                 >
-                  View Attendance
+                  View My Workouts
                 </Link>
               </div>
             </div>
@@ -244,40 +258,79 @@ export default function DashboardPage() {
 
         <section className="mt-9">
           <div className="mb-5">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Your workspace</p>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
+              Your workspace
+            </p>
             <h2 className="mt-2 text-2xl font-bold">Quick Access</h2>
-            <p className="mt-1 text-sm text-muted">Everything you need, in one place.</p>
+            <p className="mt-1 text-sm text-muted">
+              Everything you need, in one place.
+            </p>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             <Link
               href="/dashboard/profile"
               className="group rounded-2xl border border-border bg-surface p-6 transition duration-300 hover:-translate-y-1 hover:border-primary/60 hover:shadow-xl hover:shadow-primary/5"
             >
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15 text-2xl text-primary">◉</div>
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15 text-2xl text-primary">
+                ◉
+              </div>
               <h3 className="mt-5 text-lg font-bold">My Profile</h3>
-              <p className="mt-2 text-sm leading-6 text-muted">View and update your personal account information.</p>
-              <p className="mt-5 text-sm font-bold text-primary transition group-hover:translate-x-1">Manage Profile →</p>
+              <p className="mt-2 text-sm leading-6 text-muted">
+                View and update your personal account information.
+              </p>
+              <p className="mt-5 text-sm font-bold text-primary transition group-hover:translate-x-1">
+                Manage Profile →
+              </p>
             </Link>
 
             <Link
               href="/dashboard/attendance"
               className="group rounded-2xl border border-border bg-surface p-6 transition duration-300 hover:-translate-y-1 hover:border-teal-400/50 hover:shadow-xl hover:shadow-teal-500/5"
             >
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-400/10 text-2xl text-teal-400">▤</div>
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-400/10 text-2xl text-teal-400">
+                ▤
+              </div>
               <h3 className="mt-5 text-lg font-bold">Attendance History</h3>
-              <p className="mt-2 text-sm leading-6 text-muted">Check your previous gym visits and attendance records.</p>
-              <p className="mt-5 text-sm font-bold text-teal-400 transition group-hover:translate-x-1">View History →</p>
+              <p className="mt-2 text-sm leading-6 text-muted">
+                Check your previous gym visits and attendance records.
+              </p>
+              <p className="mt-5 text-sm font-bold text-teal-400 transition group-hover:translate-x-1">
+                View History →
+              </p>
             </Link>
 
             <Link
               href="/dashboard/attendance/scan"
               className="group rounded-2xl border border-border bg-surface p-6 transition duration-300 hover:-translate-y-1 hover:border-violet-400/50 hover:shadow-xl hover:shadow-violet-500/5"
             >
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-400/10 text-2xl text-violet-400">▦</div>
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-400/10 text-2xl text-violet-400">
+                ▦
+              </div>
               <h3 className="mt-5 text-lg font-bold">QR Check-in</h3>
-              <p className="mt-2 text-sm leading-6 text-muted">Open the QR scanner to mark your gym attendance.</p>
-              <p className="mt-5 text-sm font-bold text-violet-400 transition group-hover:translate-x-1">Open Scanner →</p>
+              <p className="mt-2 text-sm leading-6 text-muted">
+                Open the QR scanner to mark your gym attendance.
+              </p>
+              <p className="mt-5 text-sm font-bold text-violet-400 transition group-hover:translate-x-1">
+                Open Scanner →
+              </p>
+            </Link>
+
+            <Link
+              href="/dashboard/workouts"
+              className="group rounded-2xl border border-border bg-surface p-6 transition duration-300 hover:-translate-y-1 hover:border-primary/60 hover:shadow-xl hover:shadow-primary/5"
+            >
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15 text-2xl text-primary">
+                🏋️
+              </div>
+              <h3 className="mt-5 text-lg font-bold">My Workouts</h3>
+              <p className="mt-2 text-sm leading-6 text-muted">
+                View assigned workout plans, exercise instructions, and track
+                completed workouts.
+              </p>
+              <p className="mt-5 text-sm font-bold text-primary transition group-hover:translate-x-1">
+                View Workouts →
+              </p>
             </Link>
           </div>
         </section>
@@ -285,13 +338,20 @@ export default function DashboardPage() {
         <section className="mt-8 rounded-2xl border border-border bg-surface p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal-400">Stay consistent</p>
-              <h2 className="mt-2 text-xl font-bold">Small steps. Stronger you.</h2>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal-400">
+                Stay consistent
+              </p>
+              <h2 className="mt-2 text-xl font-bold">
+                Small steps. Stronger you.
+              </h2>
               <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
-                Build a routine, show up regularly, and keep working towards your fitness goals.
+                Build a routine, show up regularly, and keep working towards
+                your fitness goals.
               </p>
             </div>
-            <div className="text-5xl" aria-hidden="true">🏋️</div>
+            <div className="text-5xl" aria-hidden="true">
+              🏋️
+            </div>
           </div>
         </section>
 

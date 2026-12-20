@@ -36,6 +36,8 @@ export default function MemberDetailsClient({
         : "/dashboard/members";
 
     const [member, setMember] = useState<AdminMember | null>(null);
+
+    // Starts as true because the member loads as soon as the page mounts.
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
@@ -56,18 +58,17 @@ export default function MemberDetailsClient({
 
     // Activity History State
     const [activities, setActivities] = useState<MemberActivity[]>([]);
+
+    // Starts as true because activities load as soon as the page mounts.
     const [activityLoading, setActivityLoading] = useState(true);
     const [activityError, setActivityError] = useState("");
     const [activityPage, setActivityPage] = useState(1);
     const [activityTotalPages, setActivityTotalPages] = useState(1);
     const [activityTotal, setActivityTotal] = useState(0);
 
-    // Fetch Member
+    // Fetch Member (used by the "Try Again" button).
     const fetchMember = useCallback(async () => {
         try {
-            setLoading(true);
-            setError("");
-
             const response = await getMemberById(memberId);
             setMember(response.member);
         } catch (err) {
@@ -81,12 +82,17 @@ export default function MemberDetailsClient({
         }
     }, [memberId]);
 
-    // Fetch Activity History
+    // Used by the "Try Again" button.
+    const loadMember = useCallback(async () => {
+        setLoading(true);
+        setError("");
+
+        await fetchMember();
+    }, [fetchMember]);
+
+    // Fetch Activity History (used by the "Retry" button and after updates).
     const fetchActivities = useCallback(async () => {
         try {
-            setActivityLoading(true);
-            setActivityError("");
-
             const response = await getMemberActivity(
                 memberId,
                 activityPage,
@@ -111,17 +117,95 @@ export default function MemberDetailsClient({
         }
     }, [memberId, activityPage]);
 
-    useEffect(() => {
-        if (memberId) {
-            fetchMember();
-        }
-    }, [memberId, fetchMember]);
+    // Used by the "Retry" button and after the member is updated.
+    const loadActivities = useCallback(async () => {
+        setActivityLoading(true);
+        setActivityError("");
 
+        await fetchActivities();
+    }, [fetchActivities]);
+
+    // Changing the page triggers the effect below, so the loading state
+    // is set here, at the moment the page changes.
+    const goToActivityPage = (page: number) => {
+        setActivityLoading(true);
+        setActivityError("");
+        setActivityPage(page);
+    };
+
+    // Load member when the page mounts (or memberId changes).
     useEffect(() => {
-        if (memberId) {
-            fetchActivities();
-        }
-    }, [memberId, fetchActivities]);
+        if (!memberId) return;
+
+        let active = true;
+
+        const loadInitialMember = async () => {
+            try {
+                const response = await getMemberById(memberId);
+                if (!active) return;
+
+                setMember(response.member);
+            } catch (err) {
+                if (!active) return;
+
+                setError(
+                    err instanceof Error
+                        ? err.message
+                        : "Unable to load member details."
+                );
+            } finally {
+                if (active) setLoading(false);
+            }
+        };
+
+        void loadInitialMember();
+
+        return () => {
+            active = false;
+        };
+    }, [memberId]);
+
+    // Load activity history when the page mounts (or memberId / page changes).
+    useEffect(() => {
+        if (!memberId) return;
+
+        let active = true;
+
+        const loadInitialActivities = async () => {
+            try {
+                const response = await getMemberActivity(
+                    memberId,
+                    activityPage,
+                    10
+                );
+                if (!active) return;
+
+                setActivities(response.activities || []);
+                setActivityTotalPages(
+                    response.pagination?.totalPages || 1
+                );
+                setActivityTotal(
+                    response.pagination?.totalActivities || 0
+                );
+            } catch (err) {
+                if (!active) return;
+
+                setActivityError(
+                    err instanceof Error
+                        ? err.message
+                        : "Unable to load activity history."
+                );
+            } finally {
+                if (active) setActivityLoading(false);
+            }
+        };
+
+        void loadInitialActivities();
+
+        return () => {
+            active = false;
+        };
+    }, [memberId, activityPage]);
 
     // Edit Functions
     const startEditing = () => {
@@ -230,10 +314,10 @@ export default function MemberDetailsClient({
                 response.message || "Member updated successfully."
             );
 
-            setActivityPage(1);
-
             if (activityPage === 1) {
-                await fetchActivities();
+                await loadActivities();
+            } else {
+                goToActivityPage(1);
             }
         } catch (err) {
             setSaveError(
@@ -272,10 +356,10 @@ export default function MemberDetailsClient({
                         : "Member reactivated successfully.")
             );
 
-            setActivityPage(1);
-
             if (activityPage === 1) {
-                await fetchActivities();
+                await loadActivities();
+            } else {
+                goToActivityPage(1);
             }
         } catch (err) {
             setStatusError(
@@ -389,7 +473,7 @@ export default function MemberDetailsClient({
 
                         <button
                             type="button"
-                            onClick={fetchMember}
+                            onClick={loadMember}
                             className="mt-5 rounded-lg bg-[#f47738] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#e76529]"
                         >
                             Try Again
@@ -508,7 +592,7 @@ export default function MemberDetailsClient({
 
                         <p className="mt-2 text-sm leading-6 text-gray-400">
                             {confirmAction === "deactivate"
-                                ? "This member's account will become inactive. The member's record and information will remain محفوظ in the database."
+                                ? "This member's account will become inactive. The member's record and information will remain safe in the database."
                                 : "This member's account will become active again and the member will be able to use the account subject to normal login checks."}
                         </p>
 
@@ -743,7 +827,7 @@ export default function MemberDetailsClient({
 
                             <button
                                 type="button"
-                                onClick={fetchActivities}
+                                onClick={loadActivities}
                                 className="mt-4 rounded-lg bg-[#f47738] px-4 py-2 text-sm font-semibold text-white hover:bg-[#e76529]"
                             >
                                 Retry
@@ -865,8 +949,8 @@ export default function MemberDetailsClient({
                                     <button
                                         type="button"
                                         onClick={() =>
-                                            setActivityPage((previous) =>
-                                                Math.max(1, previous - 1)
+                                            goToActivityPage(
+                                                Math.max(1, activityPage - 1)
                                             )
                                         }
                                         disabled={activityPage <= 1}
@@ -878,10 +962,10 @@ export default function MemberDetailsClient({
                                     <button
                                         type="button"
                                         onClick={() =>
-                                            setActivityPage((previous) =>
+                                            goToActivityPage(
                                                 Math.min(
                                                     activityTotalPages,
-                                                    previous + 1
+                                                    activityPage + 1
                                                 )
                                             )
                                         }
