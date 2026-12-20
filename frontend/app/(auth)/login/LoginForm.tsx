@@ -41,6 +41,8 @@ export default function LoginForm({ verified, reset = false }: LoginFormProps) {
       // Redirect user according to their role.
       if (response.user.role === "admin") {
         router.replace("/admin/dashboard");
+      } else if (response.user.role === "trainer") {
+        router.replace("/trainer");
       } else {
         router.replace("/dashboard");
       }

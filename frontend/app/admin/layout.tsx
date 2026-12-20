@@ -21,6 +21,12 @@ const navigation = [
     description: "Manage gym members",
     icon: "♙",
   },
+    {
+    label: "Trainers",
+    href: "/admin/trainers",
+    description: "Manage gym trainers",
+    icon: "♟",
+  },
   {
     label: "Attendance",
     href: "/admin/attendance",
@@ -28,9 +34,9 @@ const navigation = [
     icon: "◷",
   },
   {
-    label: "Workouts",
-    href: "/admin/workouts",
-    description: "Workout management",
+    label: "Exercise Library",
+    href: "/admin/exercises",
+    description: "Manage gym exercises",
     icon: "✦",
   },
   {
@@ -47,99 +53,29 @@ const navigation = [
   },
 ];
 
-function AdminLayoutContent({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  const router = useRouter();
-  const pathname = usePathname();
+type AdminSidebarContentProps = {
+  user: ProfileUser;
+  pathname: string;
+  onNavigate: () => void;
+  handleLogout: () => void;
+  loggingOut: boolean;
+};
 
-  const [user, setUser] = useState<ProfileUser | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    const verifyAdmin = async () => {
-      try {
-        const response = await getMyProfile();
-
-        if (!isMounted) return;
-
-        if (response.user.role !== "admin") {
-          router.replace("/dashboard");
-          return;
-        }
-
-        setUser(response.user);
-      } catch (error) {
-        if (!isMounted) return;
-
-        if (error instanceof ApiError && error.status === 401) {
-          router.replace("/login");
-          return;
-        }
-
-        router.replace("/login");
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
-
-    verifyAdmin();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [router]);
-
-  useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [pathname]);
-
-  const handleLogout = async () => {
-    if (loggingOut) return;
-
-    setLoggingOut(true);
-
-    try {
-      await logout();
-      router.replace("/login");
-      router.refresh();
-    } catch {
-      setLoggingOut(false);
-    }
-  };
-
-  const currentPage =
-    [...navigation]
-      .sort((a, b) => b.href.length - a.href.length)
-      .find(
-        (item) =>
-          pathname === item.href ||
-          pathname.startsWith(`${item.href}/`)
-      )?.label || "Admin Portal";
-
-  if (loading || !user) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-background text-foreground">
-        <div className="text-center">
-          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-border border-t-primary" />
-          <p className="mt-4 text-sm text-muted">
-            Verifying admin access...
-          </p>
-        </div>
-      </main>
-    );
-  }
-
-  const SidebarContent = () => (
+function AdminSidebarContent({
+  user,
+  pathname,
+  onNavigate,
+  handleLogout,
+  loggingOut,
+}: AdminSidebarContentProps) {
+  return (
     <>
       <div className="border-b border-border px-6 py-6">
-        <Link href="/admin/dashboard" className="flex items-center gap-3">
+        <Link
+          href="/admin/dashboard"
+          onClick={onNavigate}
+          className="flex items-center gap-3"
+        >
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-xl font-black text-white shadow-lg shadow-primary/20">
             G
           </span>
@@ -169,6 +105,7 @@ function AdminLayoutContent({
             <Link
               key={item.href}
               href={item.href}
+              onClick={onNavigate}
               className={`group flex items-center gap-3 rounded-xl border px-3 py-3 transition duration-200 ${
                 active
                   ? "border-primary/20 bg-primary/10 text-primary"
@@ -211,7 +148,9 @@ function AdminLayoutContent({
 
             <div className="min-w-0">
               <p className="truncate text-sm font-bold">{user.name}</p>
-              <p className="mt-1 truncate text-xs text-muted">{user.email}</p>
+              <p className="mt-1 truncate text-xs text-muted">
+                {user.email}
+              </p>
             </div>
           </div>
 
@@ -231,12 +170,110 @@ function AdminLayoutContent({
       </div>
     </>
   );
+}
+
+function AdminLayoutContent({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const [user, setUser] = useState<ProfileUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const verifyAdmin = async () => {
+      try {
+        const response = await getMyProfile();
+
+        if (!isMounted) return;
+
+        if (response.user.role !== "admin") {
+          router.replace("/dashboard");
+          return;
+        }
+
+        setUser(response.user);
+      } catch (error) {
+        if (!isMounted) return;
+
+        if (error instanceof ApiError && error.status === 401) {
+          router.replace("/login");
+          return;
+        }
+
+        router.replace("/login");
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void verifyAdmin();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [router]);
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+
+    setLoggingOut(true);
+
+    try {
+      await logout();
+      router.replace("/login");
+      router.refresh();
+    } catch {
+      setLoggingOut(false);
+    }
+  };
+
+  const closeMobileMenu = () => {
+    setMobileMenuOpen(false);
+  };
+
+  const currentPage =
+    [...navigation]
+      .sort((a, b) => b.href.length - a.href.length)
+      .find(
+        (item) =>
+          pathname === item.href ||
+          pathname.startsWith(`${item.href}/`)
+      )?.label || "Admin Portal";
+
+  if (loading || !user) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background text-foreground">
+        <div className="text-center">
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-border border-t-primary" />
+          <p className="mt-4 text-sm text-muted">
+            Verifying admin access...
+          </p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground md:flex">
       {/* Desktop Sidebar */}
       <aside className="hidden w-72 shrink-0 flex-col border-r border-border bg-surface md:sticky md:top-0 md:flex md:h-screen">
-        <SidebarContent />
+        <AdminSidebarContent
+          user={user}
+          pathname={pathname}
+          onNavigate={closeMobileMenu}
+          handleLogout={handleLogout}
+          loggingOut={loggingOut}
+        />
       </aside>
 
       {/* Mobile Navigation */}
@@ -245,7 +282,7 @@ function AdminLayoutContent({
           <button
             type="button"
             aria-label="Close navigation"
-            onClick={() => setMobileMenuOpen(false)}
+            onClick={closeMobileMenu}
             className="fixed inset-0 z-40 bg-black/70 md:hidden"
           />
 
@@ -253,14 +290,21 @@ function AdminLayoutContent({
             <div className="flex items-center justify-end px-4 pt-3">
               <button
                 type="button"
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={closeMobileMenu}
                 aria-label="Close menu"
                 className="rounded-lg border border-border px-3 py-2 text-muted hover:border-primary hover:text-primary"
               >
                 ✕
               </button>
             </div>
-            <SidebarContent />
+
+            <AdminSidebarContent
+              user={user}
+              pathname={pathname}
+              onNavigate={closeMobileMenu}
+              handleLogout={handleLogout}
+              loggingOut={loggingOut}
+            />
           </aside>
         </>
       )}
@@ -290,10 +334,21 @@ function AdminLayoutContent({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 rounded-full border border-success/20 bg-success/10 px-3 py-2">
-            <span className="h-2 w-2 rounded-full bg-success" />
-            <span className="text-xs font-bold text-success">Admin</span>
-          </div>
+          <div className="flex items-center gap-3">
+  <div className="flex items-center gap-2 rounded-full border border-success/20 bg-success/10 px-3 py-2">
+    <span className="h-2 w-2 rounded-full bg-success" />
+    <span className="text-xs font-bold text-success">Admin</span>
+  </div>
+
+  <button
+    type="button"
+    onClick={handleLogout}
+    disabled={loggingOut}
+    className="rounded-xl border border-red-500/30 px-4 py-2 text-sm font-semibold text-red-400 transition hover:bg-red-500/10 disabled:opacity-50"
+  >
+    {loggingOut ? "Logging out..." : "↪ Logout"}
+  </button>
+</div>
         </header>
 
         <div className="p-4 sm:p-6 lg:p-8">

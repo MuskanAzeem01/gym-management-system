@@ -8,9 +8,10 @@ const sendEmail = require("../services/emailService");
 const {
     generateOTP,
     hashOTP,
-    OTP_EXPIRY
+    verifyOTP,
+    OTP_EXPIRY,
+    MAX_OTP_ATTEMPTS
 } = require("../services/emailVerificationService");
-
 const logMemberActivity = require("../services/memberActivityService");
 
 // ================================
@@ -300,7 +301,379 @@ const createMember = async (req, res) => {
         });
     }
 };
+// ================================
+// CREATE TRAINER
+// ================================
 
+const createTrainer = async (req, res) => {
+    try {
+        const { name, email, phone, password } = req.body;
+
+        if (
+            typeof name !== "string" ||
+            typeof email !== "string" ||
+            typeof phone !== "string" ||
+            typeof password !== "string"
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "All fields are required."
+            });
+        }
+
+        const cleanName = name.trim();
+        const cleanEmail = email.trim().toLowerCase();
+        const cleanPhone = phone.trim();
+
+        if (!cleanName || cleanName.length > 80) {
+            return res.status(400).json({
+                success: false,
+                message: "Name must be between 1 and 80 characters."
+            });
+        }
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (
+            cleanEmail.length > 254 ||
+            !emailRegex.test(cleanEmail)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid email address."
+            });
+        }
+
+        if (!cleanPhone || cleanPhone.length > 20) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid phone number."
+            });
+        }
+
+        if (
+            password.length < 8 ||
+            Buffer.byteLength(password, "utf8") > 72
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Password must be at least 8 characters and cannot exceed 72 bytes."
+            });
+        }
+
+        const existingUser = await User.findOne({
+            email: cleanEmail
+        }).select("_id");
+
+        if (existingUser) {
+            return res.status(409).json({
+                success: false,
+                message: "An account with this email already exists."
+            });
+        }
+
+        if (!process.env.OTP_SECRET) {
+            return res.status(500).json({
+                success: false,
+                message: "Email verification is not configured."
+            });
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 12);
+        const otp = generateOTP();
+
+        const trainer = await User.create({
+            name: cleanName,
+            email: cleanEmail,
+            phone: cleanPhone,
+            password: hashedPassword,
+            role: "trainer",
+            isActive: true,
+            isEmailVerified: false,
+            emailVerificationOTPHash: hashOTP(otp),
+            emailVerificationExpiresAt: new Date(Date.now() + OTP_EXPIRY),
+            emailVerificationAttempts: 0,
+            emailVerificationLastSentAt: new Date()
+        });
+
+        try {
+            await sendEmail({
+                to: cleanEmail,
+                subject: "Verify Your GymFlow Trainer Account",
+                html: `
+                    <div style="font-family: Arial, sans-serif;">
+                        <h2>Welcome to GymFlow!</h2>
+                        <p>Your trainer account verification code is:</p>
+                        <h1>${escapeHTML(otp)}</h1>
+                        <p>This code expires in 10 minutes.</p>
+                    </div>
+                `
+            });
+        } catch (emailError) {
+            console.error("Trainer verification email error:", emailError);
+
+            return res.status(503).json({
+                success: false,
+                message: "Trainer created, but verification email could not be sent."
+            });
+        }
+
+        return res.status(201).json({
+            success: true,
+            message: "Trainer created. Verification email sent successfully.",
+            trainer: {
+                _id: trainer._id,
+                name: trainer.name,
+                email: trainer.email,
+                phone: trainer.phone,
+                role: trainer.role,
+                isActive: trainer.isActive,
+                isEmailVerified: trainer.isEmailVerified,
+                createdAt: trainer.createdAt
+            }
+        });
+    } catch (error) {
+        console.error("Create trainer error:", error);
+
+        if (error.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: "An account with this email already exists."
+            });
+        }
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to create trainer."
+        });
+    }
+};
+// ================================
+// VERIFY TRAINER EMAIL BY ADMIN
+// ================================
+
+const verifyTrainerEmailByAdmin = async (req, res) => {
+    try {
+        res.set("Cache-Control", "no-store");
+
+        const { trainerId } = req.params;
+        const { otp } = req.body;
+
+        if (!isValidObjectId(trainerId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid trainer ID."
+            });
+        }
+
+        if (
+            typeof otp !== "string" ||
+            !/^\d{6}$/.test(otp)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Please enter a valid 6-digit OTP."
+            });
+        }
+
+        // Only retrieve an unverified trainer.
+        // OTP fields are hidden by default in the User schema.
+        const trainer = await User.findOne({
+            _id: trainerId,
+            role: "trainer"
+        }).select(
+            "+emailVerificationOTPHash +emailVerificationExpiresAt +emailVerificationAttempts"
+        );
+
+        if (!trainer) {
+            return res.status(404).json({
+                success: false,
+                message: "Trainer not found."
+            });
+        }
+
+        if (trainer.isEmailVerified) {
+            return res.status(409).json({
+                success: false,
+                message: "Trainer email is already verified."
+            });
+        }
+
+        if (
+            !trainer.emailVerificationOTPHash ||
+            !trainer.emailVerificationExpiresAt
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "No active verification OTP found. Please request a new OTP."
+            });
+        }
+
+        if (trainer.emailVerificationExpiresAt <= new Date()) {
+            await User.updateOne(
+                {
+                    _id: trainer._id,
+                    role: "trainer",
+                    isEmailVerified: false
+                },
+                {
+                    $unset: {
+                        emailVerificationOTPHash: 1,
+                        emailVerificationExpiresAt: 1,
+                        emailVerificationLastSentAt: 1
+                    },
+                    $set: {
+                        emailVerificationAttempts: 0
+                    }
+                }
+            );
+
+            return res.status(400).json({
+                success: false,
+                message: "OTP has expired. Please request a new OTP."
+            });
+        }
+
+        const attempts = trainer.emailVerificationAttempts || 0;
+
+        if (attempts >= MAX_OTP_ATTEMPTS) {
+            return res.status(429).json({
+                success: false,
+                message: "Maximum OTP attempts reached. Please request a new OTP."
+            });
+        }
+
+        // Verify submitted OTP using the existing secure service.
+        const isValidOTP = verifyOTP(
+            otp,
+            trainer.emailVerificationOTPHash
+        );
+
+        if (!isValidOTP) {
+            // Atomic increment prevents concurrent requests
+            // from bypassing the maximum attempt limit.
+            const updatedAttempt = await User.findOneAndUpdate(
+                {
+                    _id: trainer._id,
+                    role: "trainer",
+                    isEmailVerified: false,
+                    emailVerificationOTPHash:
+                        trainer.emailVerificationOTPHash,
+                    emailVerificationAttempts: {
+                        $lt: MAX_OTP_ATTEMPTS
+                    }
+                },
+                {
+                    $inc: {
+                        emailVerificationAttempts: 1
+                    }
+                },
+                {
+                    new: true
+                }
+            ).select("+emailVerificationAttempts");
+
+            if (!updatedAttempt) {
+                return res.status(429).json({
+                    success: false,
+                    message: "OTP attempts limit reached or OTP is no longer valid."
+                });
+            }
+
+            if (
+                updatedAttempt.emailVerificationAttempts >=
+                MAX_OTP_ATTEMPTS
+            ) {
+                await User.updateOne(
+                    {
+                        _id: trainer._id,
+                        role: "trainer",
+                        isEmailVerified: false,
+                        emailVerificationAttempts: {
+                            $gte: MAX_OTP_ATTEMPTS
+                        }
+                    },
+                    {
+                        $unset: {
+                            emailVerificationOTPHash: 1,
+                            emailVerificationExpiresAt: 1,
+                            emailVerificationLastSentAt: 1
+                        }
+                    }
+                );
+
+                return res.status(429).json({
+                    success: false,
+                    message: "Maximum OTP attempts reached. Please request a new OTP."
+                });
+            }
+
+            return res.status(400).json({
+                success: false,
+                message: "Incorrect OTP.",
+                remainingAttempts:
+                    MAX_OTP_ATTEMPTS -
+                    updatedAttempt.emailVerificationAttempts
+            });
+        }
+
+        // Atomic verification: only one request can successfully
+        // consume the active OTP.
+        const verifiedTrainer = await User.findOneAndUpdate(
+            {
+                _id: trainer._id,
+                role: "trainer",
+                isEmailVerified: false,
+                emailVerificationOTPHash:
+                    trainer.emailVerificationOTPHash,
+                emailVerificationExpiresAt: {
+                    $gt: new Date()
+                },
+                emailVerificationAttempts: {
+                    $lt: MAX_OTP_ATTEMPTS
+                }
+            },
+            {
+                $set: {
+                    isEmailVerified: true,
+                    emailVerificationAttempts: 0
+                },
+                $unset: {
+                    emailVerificationOTPHash: 1,
+                    emailVerificationExpiresAt: 1,
+                    emailVerificationLastSentAt: 1
+                }
+            },
+            {
+                new: true,
+                runValidators: true
+            }
+        ).select(
+            "_id name email phone role isActive isEmailVerified createdAt"
+        );
+
+        if (!verifiedTrainer) {
+            return res.status(409).json({
+                success: false,
+                message: "OTP is no longer valid. Please request a new OTP."
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Trainer email verified successfully.",
+            trainer: verifiedTrainer
+        });
+
+    } catch (error) {
+        console.error("Admin trainer verification error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to verify trainer email."
+        });
+    }
+};
 // ================================
 // GET MEMBER BY ID
 // ================================
@@ -745,6 +1118,8 @@ const getMemberActivity = async (req, res) => {
 module.exports = {
     getAllMembers,
     createMember,
+    createTrainer,
+    verifyTrainerEmailByAdmin,
     getMemberById,
     updateMember,
     deactivateMember,
