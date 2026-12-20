@@ -15,6 +15,7 @@ const csrfRoutes = require("./routes/csrfRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const attendanceRoutes = require("./routes/attendanceRoutes");
 const workoutRoutes = require("./routes/workoutRoutes");
+const progressRoutes = require("./routes/progressRoutes");
 
 // CSRF Middleware
 const {
@@ -40,6 +41,7 @@ app.use(
         credentials: true
     })
 );
+
 
 // Request Parsing
 app.use(express.json({ limit: "10kb" }));
@@ -114,6 +116,8 @@ app.use("/api/attendance", attendanceRoutes);
 
 // Workout Routes
 app.use("/api/workouts", workoutRoutes);
+// Progress Routes
+app.use("/api/progress", progressRoutes);
 
 // Handle Unknown Routes
 app.use((req, res) => {

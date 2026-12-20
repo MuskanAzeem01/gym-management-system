@@ -89,6 +89,7 @@ export default function DashboardPage() {
     { href: "/dashboard/attendance", label: "Attendance History", icon: "▤" },
     { href: "/dashboard/attendance/scan", label: "QR Attendance", icon: "▦" },
     { href: "/dashboard/workouts", label: "My Workouts", icon: "🏋️" },
+    { href: "/dashboard/progress", label: "My Progress", icon: "📈" },
   ];
 
   return (

@@ -22,6 +22,12 @@ const navigation = [
     icon: "♙",
   },
   {
+  label: "Member Progress",
+  href: "/trainer/progress",
+  description: "Track assigned members",
+  icon: "📈",
+  },
+  {
     label: "Workout Plans",
     href: "/trainer/workouts/plans",
     description: "Create and manage plans",
