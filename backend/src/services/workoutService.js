@@ -4,6 +4,9 @@ const WorkoutAssignment = require("../models/workoutAssignment");
 const WorkoutLog = require("../models/workoutLog");
 const User = require("../models/user");
 const TrainerAssignment = require("../models/trainerAssignment");
+const {
+    createBulkNotifications
+} = require("./notificationService");
 
 // =====================================
 // TRAINER IDENTITY
@@ -277,6 +280,24 @@ const assignWorkout = async (data, trainerUserId) => {
         assignmentData,
         { ordered: true }
     );
+    // Create notification for each successfully assigned member.
+    try {
+        await createBulkNotifications(
+            createdAssignments.map(assignment => ({
+                recipient: assignment.member,
+                type: "workout_assigned",
+                title: "New Workout Assigned 💪",
+                message: `${trainer.name} assigned you a new workout plan: ${plan.name}.`,
+                relatedId: assignment._id
+            }))
+        );
+    } catch (notificationError) {
+        // Notification failure must not undo a successful assignment.
+        console.error(
+            "Workout assignment notification error:",
+            notificationError
+        );
+    }
 
     return isBulk
         ? createdAssignments

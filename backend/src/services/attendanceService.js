@@ -17,6 +17,10 @@ const {
     consumeQRToken
 } = require("./qrAttendanceService");
 
+const {
+    createNotification
+} = require("./notificationService");
+
 // =====================================
 // COMMON ERROR HELPER
 // =====================================
@@ -25,6 +29,39 @@ const createServiceError = (code, message) => {
     const error = new Error(message);
     error.code = code;
     return error;
+};
+
+// =====================================
+// SEND ATTENDANCE NOTIFICATION
+// =====================================
+
+const sendAttendanceNotification = async ({
+    memberId,
+    attendanceId,
+    type
+}) => {
+    try {
+        const isCheckIn = type === "attendance_check_in";
+
+        await createNotification({
+            recipient: memberId,
+            type,
+            title: isCheckIn
+                ? "Check-in Successful"
+                : "Check-out Successful",
+            message: isCheckIn
+                ? "Your gym check-in has been recorded successfully."
+                : "Your gym check-out has been recorded successfully.",
+            relatedId: attendanceId
+        });
+
+    } catch (error) {
+        // Attendance should remain successful even if notification fails.
+        console.error(
+            "Attendance notification error:",
+            error
+        );
+    }
 };
 
 // =====================================
@@ -46,14 +83,6 @@ const getKarachiAttendanceDate = (date = new Date()) => {
     }
 
     return `${values.year}-${values.month}-${values.day}`;
-};
-
-// =====================================
-// CREATE ATTENDANCE RECORD
-// =====================================
-
-const createAttendance = async (attendanceData) => {
-    return Attendance.create(attendanceData);
 };
 
 // =====================================
@@ -203,7 +232,6 @@ const createManualAttendance = async ({
         let createdAttendance = null;
 
         await session.withTransaction(async () => {
-
             const member = await User.findOne({
                 _id: memberId,
                 role: "member",
@@ -262,6 +290,12 @@ const createManualAttendance = async ({
             });
         });
 
+        await sendAttendanceNotification({
+            memberId,
+            attendanceId: createdAttendance._id,
+            type: "attendance_check_in"
+        });
+
         return createdAttendance;
 
     } catch (error) {
@@ -303,7 +337,6 @@ const qrCheckIn = async ({
         let createdAttendance = null;
 
         await session.withTransaction(async () => {
-
             const member = await User.findOne({
                 _id: memberId,
                 role: "member",
@@ -390,6 +423,12 @@ const qrCheckIn = async ({
             });
         });
 
+        await sendAttendanceNotification({
+            memberId,
+            attendanceId: createdAttendance._id,
+            type: "attendance_check_in"
+        });
+
         return createdAttendance;
 
     } catch (error) {
@@ -431,7 +470,6 @@ const qrCheckOut = async ({
         let updatedAttendance = null;
 
         await session.withTransaction(async () => {
-
             const member = await User.findOne({
                 _id: memberId,
                 role: "member",
@@ -511,6 +549,12 @@ const qrCheckOut = async ({
             updatedAttendance = attendance;
         });
 
+        await sendAttendanceNotification({
+            memberId,
+            attendanceId: updatedAttendance._id,
+            type: "attendance_check_out"
+        });
+
         return updatedAttendance;
 
     } finally {
@@ -533,7 +577,6 @@ const softDeleteAttendance = async ({
         let deletedAttendance = null;
 
         await session.withTransaction(async () => {
-
             deletedAttendance = await Attendance.findOneAndUpdate(
                 {
                     _id: attendanceId,
@@ -600,7 +643,6 @@ const manualCheckoutAttendance = async ({
         let updatedAttendance = null;
 
         await session.withTransaction(async () => {
-
             const attendance = await Attendance.findOne({
                 _id: attendanceId,
                 isDeleted: false
@@ -670,6 +712,12 @@ const manualCheckoutAttendance = async ({
             updatedAttendance = attendance;
         });
 
+        await sendAttendanceNotification({
+            memberId: updatedAttendance.member,
+            attendanceId: updatedAttendance._id,
+            type: "attendance_check_out"
+        });
+
         return updatedAttendance;
 
     } finally {
@@ -682,7 +730,6 @@ const manualCheckoutAttendance = async ({
 // =====================================
 
 module.exports = {
-    createAttendance,
     createManualAttendance,
     getMemberAttendanceForDate,
     getAttendanceById,

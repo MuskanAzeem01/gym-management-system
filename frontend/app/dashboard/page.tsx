@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ApiError } from "@/services/api";
 import { getMyProfile, logout } from "@/services/authService";
 import type { ProfileUser } from "@/types/auth";
+import NotificationBell from "@/components/NotificationBell";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -67,7 +68,9 @@ export default function DashboardPage() {
       <main className="flex min-h-screen items-center justify-center bg-background text-foreground">
         <div className="text-center">
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-border border-t-primary" />
-          <p className="mt-4 text-sm text-muted">Preparing your dashboard...</p>
+          <p className="mt-4 text-sm text-muted">
+            Preparing your dashboard...
+          </p>
         </div>
       </main>
     );
@@ -192,17 +195,21 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <Link
-            href="/dashboard/profile"
-            className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 transition hover:border-primary hover:bg-primary/10"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-sm font-bold text-primary">
-              {user.name.charAt(0).toUpperCase()}
-            </span>
-            <span className="hidden text-sm font-semibold sm:inline">
-              Profile
-            </span>
-          </Link>
+          <div className="flex items-center gap-3">
+            <NotificationBell />
+
+            <Link
+              href="/dashboard/profile"
+              className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 transition hover:border-primary hover:bg-primary/10"
+            >
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-sm font-bold text-primary">
+                {user.name.charAt(0).toUpperCase()}
+              </span>
+              <span className="hidden text-sm font-semibold sm:inline">
+                Profile
+              </span>
+            </Link>
+          </div>
         </header>
 
         {error && (
