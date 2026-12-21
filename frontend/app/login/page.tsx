@@ -59,13 +59,17 @@ export default function LoginPage() {
       const role = user?.role?.toLowerCase();
 
       // Role ke mutabiq separate portal open karo
-      if (role === "admin") {
-        router.replace("/trainers");
-      } else if (role === "member") {
-        router.replace("/member-booking");
-      } else {
-        setError("Your account role is not authorized.");
-      }
+     // Role ke mutabiq portal open karo
+// Redirect users to their separate portals based on role
+if (role === "admin") {
+  router.replace("/trainers");
+} else if (role === "trainer") {
+  router.replace("/trainer");
+} else if (role === "member") {
+  router.replace("/member-booking");
+} else {
+  setError("Your account role is not authorized.");
+}
 
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {

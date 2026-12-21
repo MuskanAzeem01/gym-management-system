@@ -1,16 +1,17 @@
 
 "use client";
+
 import axios from "axios";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+
 import TrainerFormModal, {
   type TrainerFormData,
 } from "@/components/trainers/TrainerFormModal";
-import Sidebar from "@/components/layout/Sidebar";
 
-// React hooks
-import { useEffect, useState } from "react";
 import {
   FiActivity,
+  FiHome,
   FiUsers,
   FiUserPlus,
   FiSearch,
@@ -20,8 +21,12 @@ import {
   FiRefreshCw,
   FiMenu,
   FiX,
+  FiCreditCard,
+  FiCalendar,
+  FiDollarSign,
   FiPlus,
   FiUser,
+  FiTarget,
 } from "react-icons/fi";
 
 import {
@@ -40,15 +45,16 @@ export default function TrainersPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [showAddModal, setShowAddModal] = useState(false);
-  // Edit Trainer modal control karne ke liye
   const [showEditModal, setShowEditModal] = useState(false);
 
-  // Selected trainer ki ID store karne ke liye
-  const [editingTrainerId, setEditingTrainerId] = useState<string | null>(null);
+  const [editingTrainerId, setEditingTrainerId] = useState<string | null>(
+    null
+  );
 
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
+  // Fetch all trainers from backend
   const fetchTrainers = async () => {
     try {
       setLoading(true);
@@ -68,6 +74,8 @@ export default function TrainersPage() {
       setLoading(false);
     }
   };
+
+  // Load trainers when page opens
   useEffect(() => {
     const loadTrainers = async () => {
       try {
@@ -78,11 +86,11 @@ export default function TrainersPage() {
         setTrainers(response.data || []);
       } catch (err: unknown) {
         if (axios.isAxiosError(err)) {
-          alert(
-            err.response?.data?.message || "Unable to delete trainer."
+          setError(
+            err.response?.data?.message || "Unable to load trainers."
           );
         } else {
-          alert("Something went wrong.");
+          setError("Something went wrong.");
         }
       } finally {
         setLoading(false);
@@ -92,9 +100,7 @@ export default function TrainersPage() {
     loadTrainers();
   }, []);
 
-
-  // Add Trainer form submit handler
-  // Reusable modal se form data receive karna
+  // Add Trainer
   const handleAddTrainer = async (data: TrainerFormData) => {
     setSaving(true);
     setFormError("");
@@ -122,7 +128,7 @@ export default function TrainersPage() {
     }
   };
 
-
+  // Delete Trainer
   const handleDelete = async (id: string) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this trainer?"
@@ -132,6 +138,7 @@ export default function TrainersPage() {
 
     try {
       await deleteTrainer(id);
+
       setTrainers((previous) =>
         previous.filter((trainer) => trainer._id !== id)
       );
@@ -146,12 +153,16 @@ export default function TrainersPage() {
     }
   };
 
+  // Search trainers
   const filteredTrainers = trainers.filter((trainer) =>
-    `${trainer.fullName} ${trainer.email} ${trainer.specialization}`
+    `${trainer.fullName || ""} ${trainer.email || ""} ${
+      trainer.specialization || ""
+    }`
       .toLowerCase()
       .includes(search.toLowerCase())
   );
 
+  // Calculate trainer statistics
   const activeCount = trainers.filter(
     (trainer) => trainer.status === "Active"
   ).length;
@@ -181,15 +192,15 @@ export default function TrainersPage() {
       bg: "bg-warning/10",
     },
   ];
-  // Selected trainer ko Edit modal mein load karna
+
+  // Open Edit Trainer modal
   const handleEditTrainer = (trainer: Trainer) => {
     setEditingTrainerId(trainer._id);
     setFormError("");
     setShowEditModal(true);
   };
 
-
- // Reusable Edit form se updated data receive karna
+  // Update Trainer
   const handleUpdateTrainer = async (data: TrainerFormData) => {
     if (!editingTrainerId) return;
 
@@ -206,6 +217,7 @@ export default function TrainersPage() {
 
       setShowEditModal(false);
       setEditingTrainerId(null);
+
       await fetchTrainers();
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
@@ -229,10 +241,14 @@ export default function TrainersPage() {
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary">
             <FiActivity className="text-xl text-background" />
           </div>
-          <span className="text-lg font-bold tracking-wide">GymFlow</span>
+
+          <span className="text-lg font-bold tracking-wide">
+            GymFlow
+          </span>
         </div>
 
         <button
+          type="button"
           onClick={() => setSidebarOpen(!sidebarOpen)}
           className="rounded-lg border border-border p-2 text-muted"
           aria-label="Toggle navigation"
@@ -242,14 +258,119 @@ export default function TrainersPage() {
       </div>
 
       {/* Sidebar */}
-      <Sidebar
-  sidebarOpen={sidebarOpen}
-  setSidebarOpen={setSidebarOpen}
-/>
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border bg-surface transition-transform duration-300 lg:translate-x-0 ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        {/* Sidebar Logo */}
+        <div className="flex h-20 items-center gap-3 border-b border-border px-6">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary">
+            <FiActivity className="text-2xl text-background" />
+          </div>
+
+          <div>
+            <h1 className="text-xl font-bold tracking-wide">
+              GymFlow
+            </h1>
+
+            <p className="text-[10px] tracking-[0.2em] text-muted">
+              MANAGEMENT SYSTEM
+            </p>
+          </div>
+        </div>
+
+        {/* Sidebar Navigation */}
+        <div className="px-5 pt-8">
+          <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-widest text-muted">
+            Workspace
+          </p>
+
+          <nav className="space-y-2">
+            <Link
+              href="/"
+              onClick={() => setSidebarOpen(false)}
+              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground"
+            >
+              <FiHome size={18} />
+              Overview
+            </Link>
+
+            <Link
+              href="/trainers"
+              onClick={() => setSidebarOpen(false)}
+              className="flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/10 px-4 py-3 text-sm font-semibold text-primary"
+            >
+              <FiUsers size={18} />
+              Trainers
+              <span className="ml-auto h-2 w-2 rounded-full bg-primary" />
+            </Link>
+            <Link
+  href="/nutrition"
+  onClick={() => setSidebarOpen(false)}
+  className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground"
+>
+  <FiTarget size={18} />
+  Nutrition
+</Link>
+          </nav>
+
+          <p className="mb-4 mt-9 px-3 text-xs font-semibold uppercase tracking-widest text-muted">
+            Management
+          </p>
+
+          {/* Management Links */}
+          <div className="space-y-2">
+            <Link
+              href="/memberships"
+              onClick={() => setSidebarOpen(false)}
+              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground"
+            >
+              <FiCreditCard size={18} />
+              Memberships
+            </Link>
+
+            <Link
+              href="/payments"
+              onClick={() => setSidebarOpen(false)}
+              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground"
+            >
+              <FiDollarSign size={18} />
+              Payments
+            </Link>
+
+            <Link
+              href="/booking"
+              onClick={() => setSidebarOpen(false)}
+              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground"
+            >
+              <FiCalendar size={18} />
+              Scheduling
+            </Link>
+          </div>
+        </div>
+
+        {/* Sidebar Footer */}
+        <div className="mt-auto border-t border-border p-5">
+          <div className="flex items-center gap-3 rounded-xl bg-background p-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 font-bold text-primary">
+              A
+            </div>
+
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">Gym Admin</p>
+              <p className="text-xs text-muted">Administrator</p>
+            </div>
+
+            <span className="ml-auto h-2 w-2 rounded-full bg-success" />
+          </div>
+        </div>
+      </aside>
 
       {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
         <button
+          type="button"
           onClick={() => setSidebarOpen(false)}
           className="fixed inset-0 z-30 bg-black/60 lg:hidden"
           aria-label="Close navigation"
@@ -262,14 +383,20 @@ export default function TrainersPage() {
         {/* Top Bar */}
         <header className="hidden h-20 items-center justify-between border-b border-border bg-surface/70 px-8 lg:flex">
           <div>
-            <p className="text-xs text-muted">GymFlow / Management</p>
-            <p className="mt-1 text-sm font-semibold">Trainer Management</p>
+            <p className="text-xs text-muted">
+              GymFlow / Management
+            </p>
+
+            <p className="mt-1 text-sm font-semibold">
+              Trainer Management
+            </p>
           </div>
 
           <div className="flex items-center gap-3">
             <span className="rounded-full border border-success/20 bg-success/10 px-3 py-1.5 text-xs font-semibold text-success">
               System Online
             </span>
+
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 font-bold text-primary">
               A
             </div>
@@ -284,17 +411,20 @@ export default function TrainersPage() {
               <p className="text-sm font-semibold uppercase tracking-widest text-primary">
                 Team Management
               </p>
+
               <h2 className="mt-2 text-2xl font-bold sm:text-3xl">
                 Trainer Management
               </h2>
+
               <p className="mt-2 text-sm text-muted">
                 Manage your gym trainers and their information.
               </p>
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row">
-
+              {/* Add Trainer Button */}
               <button
+                type="button"
                 onClick={() => {
                   setShowAddModal(true);
                   setFormError("");
@@ -305,7 +435,9 @@ export default function TrainersPage() {
                 Add Trainer
               </button>
 
+              {/* Refresh Button */}
               <button
+                type="button"
                 onClick={fetchTrainers}
                 disabled={loading}
                 className="flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 text-sm font-semibold text-foreground transition hover:border-primary disabled:opacity-60"
@@ -316,7 +448,6 @@ export default function TrainersPage() {
                 />
                 Refresh Data
               </button>
-
             </div>
           </div>
 
@@ -334,6 +465,7 @@ export default function TrainersPage() {
                     <p className="text-sm font-medium text-muted">
                       {stat.title}
                     </p>
+
                     <div className={`rounded-xl p-3 ${stat.bg}`}>
                       <Icon className={stat.color} size={21} />
                     </div>
@@ -354,9 +486,13 @@ export default function TrainersPage() {
           {/* Trainers Table */}
           <div className="overflow-hidden rounded-2xl border border-border bg-surface">
 
+            {/* Table Header and Search */}
             <div className="flex flex-col justify-between gap-5 border-b border-border p-5 md:flex-row md:items-center md:p-6">
               <div>
-                <h3 className="text-lg font-bold">All Trainers</h3>
+                <h3 className="text-lg font-bold">
+                  All Trainers
+                </h3>
+
                 <p className="mt-1 text-sm text-muted">
                   {trainers.length} trainers registered
                 </p>
@@ -367,6 +503,7 @@ export default function TrainersPage() {
                   className="absolute left-4 top-3.5 text-muted"
                   size={17}
                 />
+
                 <input
                   type="text"
                   placeholder="Search trainers..."
@@ -377,28 +514,39 @@ export default function TrainersPage() {
               </div>
             </div>
 
+            {/* Error Message */}
             {error && (
               <div className="m-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400">
                 {error}
               </div>
             )}
 
+            {/* Loading State */}
             {loading ? (
               <div className="py-16 text-center">
                 <FiRefreshCw className="mx-auto mb-3 animate-spin text-2xl text-primary" />
-                <p className="text-sm text-muted">Loading trainers...</p>
+
+                <p className="text-sm text-muted">
+                  Loading trainers...
+                </p>
               </div>
             ) : filteredTrainers.length === 0 ? (
+              /* Empty State */
               <div className="py-16 text-center">
                 <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-background">
                   <FiUsers className="text-3xl text-muted" />
                 </div>
-                <p className="font-semibold">No trainers found</p>
+
+                <p className="font-semibold">
+                  No trainers found
+                </p>
+
                 <p className="mt-2 text-sm text-muted">
                   Add a trainer or try another search.
                 </p>
               </div>
             ) : (
+              /* Trainers Data */
               <div className="overflow-x-auto">
                 <table className="w-full min-w-212.5 text-left">
                   <thead>
@@ -419,20 +567,23 @@ export default function TrainersPage() {
                         key={trainer._id}
                         className="border-b border-border/70 transition last:border-0 hover:bg-background/60"
                       >
+                        {/* Trainer Information */}
                         <td className="px-5 py-5">
                           <div className="flex items-center gap-3">
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 font-bold text-primary">
-                              {trainer.fullName
+                              {(trainer.fullName || "TR")
                                 .split(" ")
                                 .map((part) => part[0])
                                 .join("")
                                 .slice(0, 2)
                                 .toUpperCase()}
                             </div>
+
                             <div>
                               <p className="text-sm font-semibold">
-                                {trainer.fullName}
+                                {trainer.fullName || "Unknown Trainer"}
                               </p>
+
                               <p className="mt-1 text-xs text-muted">
                                 {trainer.email}
                               </p>
@@ -440,75 +591,85 @@ export default function TrainersPage() {
                           </div>
                         </td>
 
+                        {/* Contact */}
                         <td className="px-5 py-5">
                           <div className="flex items-center gap-2 text-sm text-muted">
                             <FiPhone size={14} />
-                            {trainer.phone}
+                            {trainer.phone || "N/A"}
                           </div>
                         </td>
 
+                        {/* Specialization */}
                         <td className="px-5 py-5 text-sm text-muted">
-                          {trainer.specialization}
+                          {trainer.specialization || "N/A"}
                         </td>
 
+                        {/* Experience */}
                         <td className="px-5 py-5 text-sm text-muted">
-                          {trainer.experience} years
+                          {trainer.experience ?? 0} years
                         </td>
 
+                        {/* Salary */}
                         <td className="px-5 py-5 text-sm font-medium">
-                          Rs. {trainer.salary.toLocaleString()}
+                          Rs. {(trainer.salary ?? 0).toLocaleString()}
                         </td>
 
+                        {/* Status */}
                         <td className="px-5 py-5">
                           <span
-                            className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${trainer.status === "Active"
+                            className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${
+                              trainer.status === "Active"
                                 ? "bg-success/10 text-success"
                                 : "bg-warning/10 text-warning"
-                              }`}
+                            }`}
                           >
                             <span
-                              className={`h-1.5 w-1.5 rounded-full ${trainer.status === "Active"
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                trainer.status === "Active"
                                   ? "bg-success"
                                   : "bg-warning"
-                                }`}
+                              }`}
                             />
-                            {trainer.status}
+
+                            {trainer.status || "Inactive"}
                           </span>
                         </td>
 
+                        {/* Actions */}
                         <td className="px-5 py-5">
-  <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2">
 
-    {/* View Trainer Profile */}
-    <Link
-      href={`/trainers/${trainer._id}`}
-      title="View trainer profile"
-      className="rounded-lg border border-border p-2 text-muted transition hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
-    >
-      <FiUser size={16} />
-    </Link>
+                            {/* View Trainer Profile */}
+                            <Link
+                              href={`/trainers/${trainer._id}`}
+                              title="View trainer profile"
+                              className="rounded-lg border border-border p-2 text-muted transition hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+                            >
+                              <FiUser size={16} />
+                            </Link>
 
-    {/* Edit Trainer */}
-    <button
-      type="button"
-      title="Edit trainer"
-      onClick={() => handleEditTrainer(trainer)}
-      className="rounded-lg border border-border p-2 text-muted transition hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
-    >
-      <FiEdit2 size={16} />
-    </button>
+                            {/* Edit Trainer */}
+                            <button
+                              type="button"
+                              title="Edit trainer"
+                              onClick={() => handleEditTrainer(trainer)}
+                              className="rounded-lg border border-border p-2 text-muted transition hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+                            >
+                              <FiEdit2 size={16} />
+                            </button>
 
-    {/* Delete Trainer */}
-    <button
-      title="Delete trainer"
-      onClick={() => handleDelete(trainer._id)}
-      className="rounded-lg border border-border p-2 text-muted transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-400"
-    >
-      <FiTrash2 size={16} />
-    </button>
+                            {/* Delete Trainer */}
+                            <button
+                              type="button"
+                              title="Delete trainer"
+                              onClick={() => handleDelete(trainer._id)}
+                              className="rounded-lg border border-border p-2 text-muted transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-400"
+                            >
+                              <FiTrash2 size={16} />
+                            </button>
 
-  </div>
-</td>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -516,6 +677,7 @@ export default function TrainersPage() {
               </div>
             )}
 
+            {/* Table Footer */}
             <div className="border-t border-border px-5 py-4">
               <p className="text-xs text-muted">
                 Showing {filteredTrainers.length} of {trainers.length} trainers
@@ -523,13 +685,14 @@ export default function TrainersPage() {
             </div>
           </div>
 
+          {/* Footer */}
           <p className="mt-8 text-center text-xs text-muted">
             GymFlow Management System © 2026
           </p>
         </div>
       </section>
 
-      {/* Reusable Add Trainer Modal */}
+      {/* Add Trainer Modal */}
       {showAddModal && (
         <TrainerFormModal
           mode="add"
@@ -540,12 +703,14 @@ export default function TrainersPage() {
         />
       )}
 
-      {/* Reusable Edit Trainer Modal */}
+      {/* Edit Trainer Modal */}
       {showEditModal && (
         <TrainerFormModal
           mode="edit"
           initialData={
-            trainers.find((trainer) => trainer._id === editingTrainerId) || null
+            trainers.find(
+              (trainer) => trainer._id === editingTrainerId
+            ) || null
           }
           saving={saving}
           error={formError}

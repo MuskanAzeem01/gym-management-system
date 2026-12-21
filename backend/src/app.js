@@ -13,6 +13,9 @@ const trainerAssignmentRoutes = require("./routes/trainerAssignmentRoutes");
 const membershipPlanRoutes = require("./routes/membershipPlanRoutes");
 const membershipRoutes = require("./routes/membershipRoutes");
 
+// Nutrition routes
+const nutritionRoutes = require("./routes/nutritionRoutes");
+
 // Payment routes
 const paymentRoutes = require("./routes/paymentRoutes");
 
@@ -56,16 +59,19 @@ app.use("/api/trainer-assignments", trainerAssignmentRoutes);
 app.use("/api/membership-plans", membershipPlanRoutes);
 app.use("/api/memberships", membershipRoutes);
 
-// 7. Payment Routes
+// 7. Nutrition Routes
+app.use("/api/nutrition", nutritionRoutes);
+
+// 8. Payment Routes
 app.use("/api/payments", paymentRoutes);
 
-// 8. Gym Class Management APIs
+// 9. Gym Class Management APIs
 app.use("/api/classes", gymClassRoutes);
 
-// 9. Class Booking Management APIs
+// 10. Class Booking Management APIs
 app.use("/api/bookings", bookingRoutes);
 
-// 10. Handle Unknown Routes
+// 11. Handle Unknown Routes
 app.use((req, res) => {
     res.status(404).json({
         success: false,
@@ -73,7 +79,7 @@ app.use((req, res) => {
     });
 });
 
-// 11. Global Error Handler
+// 12. Global Error Handler
 app.use((err, req, res, next) => {
     console.error("Server Error:", err);
 

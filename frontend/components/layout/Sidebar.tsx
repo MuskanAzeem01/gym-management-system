@@ -15,11 +15,11 @@ import {
   FiLogOut,
   FiBookOpen,
   FiUser,
+  FiTarget,
 } from "react-icons/fi";
 
 import api from "@/lib/api";
 
-// Logged-in user interface
 interface UserProfile {
   name?: string;
   fullName?: string;
@@ -27,7 +27,6 @@ interface UserProfile {
   role?: string;
 }
 
-// Sidebar props
 interface SidebarProps {
   sidebarOpen: boolean;
   setSidebarOpen: (open: boolean) => void;
@@ -44,10 +43,8 @@ export default function Sidebar({
   const [logoutError, setLogoutError] = useState("");
   const [user, setUser] = useState<UserProfile | null>(null);
 
-  // Check which portal is currently open
-  const isMemberPortal = pathname.startsWith("/member");
+  const isMemberPortal = pathname.startsWith("/member-");
 
-  // Fetch logged-in user details
   useEffect(() => {
     let isMounted = true;
 
@@ -78,18 +75,15 @@ export default function Sidebar({
     };
   }, []);
 
-  // Display active navigation link
   const getLinkClass = (path: string) =>
     pathname === path
       ? "flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/10 px-4 py-3 text-sm font-semibold text-primary"
       : "flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground";
 
-  // Close sidebar after navigation
   const closeSidebar = () => {
     setSidebarOpen(false);
   };
 
-  // Logout current user
   const handleLogout = async () => {
     try {
       setLoggingOut(true);
@@ -108,14 +102,12 @@ export default function Sidebar({
     }
   };
 
-  // Get user display name
   const displayName =
     user?.name ||
     user?.fullName ||
     user?.email?.split("@")[0] ||
     (isMemberPortal ? "Member" : "Gym Admin");
 
-  // Get profile initials
   const initials = displayName
     .split(" ")
     .map((part) => part[0])
@@ -138,7 +130,7 @@ export default function Sidebar({
         <div>
           <h1 className="text-xl font-bold tracking-wide">GymFlow</h1>
           <p className="text-[10px] tracking-[0.2em] text-muted">
-            {isMemberPortal ? "MEMBER PORTAL" : "ADMIN PORTAL"}
+            {isMemberPortal ? "MEMBER PORTAL" : "GYM PORTAL"}
           </p>
         </div>
       </div>
@@ -179,6 +171,15 @@ export default function Sidebar({
             </Link>
 
             <Link
+              href="/member-nutrition"
+              className={getLinkClass("/member-nutrition")}
+              onClick={closeSidebar}
+            >
+              <FiTarget size={18} />
+              My Nutrition
+            </Link>
+
+            <Link
               href="/member-booking#profile"
               className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground"
               onClick={closeSidebar}
@@ -189,7 +190,7 @@ export default function Sidebar({
           </nav>
         </div>
       ) : (
-        /* ADMIN NAVIGATION */
+        /* ADMIN / TRAINER NAVIGATION */
         <div className="px-5 pt-8">
           <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-widest text-muted">
             Workspace
@@ -212,6 +213,15 @@ export default function Sidebar({
             >
               <FiUsers size={18} />
               Trainers
+            </Link>
+
+            <Link
+              href="/nutrition"
+              className={getLinkClass("/nutrition")}
+              onClick={closeSidebar}
+            >
+              <FiTarget size={18} />
+              Nutrition
             </Link>
           </nav>
 
@@ -263,21 +273,21 @@ export default function Sidebar({
             </p>
 
             <p className="text-xs text-muted">
-              {isMemberPortal ? "Member" : "Administrator"}
+              {isMemberPortal
+                ? "Member"
+                : user?.role || "Gym Staff"}
             </p>
           </div>
 
           <span className="ml-auto h-2 w-2 rounded-full bg-success" />
         </div>
 
-        {/* Logout Error */}
         {logoutError && (
           <p className="mt-3 text-xs text-red-400">
             {logoutError}
           </p>
         )}
 
-        {/* Logout Button */}
         <button
           type="button"
           onClick={handleLogout}

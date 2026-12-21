@@ -198,6 +198,82 @@ const login = async (req, res) => {
     }
 };
 
+// REFRESH ACCESS TOKEN
+const refresh = async (req, res) => {
+    try {
+        const refreshToken = req.cookies?.refreshToken;
+
+        if (!refreshToken) {
+            return res.status(401).json({
+                success: false,
+                message: "Refresh token missing"
+            });
+        }
+
+        const result = await require("../services/sessionService")
+            .rotateSession(refreshToken, req);
+
+        if (result.status !== "rotated") {
+            res.clearCookie("accessToken", cookieOptions);
+            res.clearCookie("refreshToken", cookieOptions);
+
+            return res.status(401).json({
+                success: false,
+                message: "Session expired or invalid"
+            });
+        }
+
+        const user = await User.findById(result.session.user);
+
+        if (!user || !user.isActive) {
+            await revokeSession(result.session._id);
+
+            res.clearCookie("accessToken", cookieOptions);
+            res.clearCookie("refreshToken", cookieOptions);
+
+            return res.status(401).json({
+                success: false,
+                message: "User account is unavailable"
+            });
+        }
+
+        const accessToken = jwt.sign(
+            {
+                sub: user._id.toString(),
+                role: user.role
+            },
+            process.env.JWT_SECRET,
+            { expiresIn: "15m" }
+        );
+
+        res.cookie("accessToken", accessToken, {
+            ...cookieOptions,
+            maxAge: ACCESS_TOKEN_EXPIRY
+        });
+
+        res.cookie("refreshToken", result.refreshToken, {
+            ...cookieOptions,
+            maxAge: REFRESH_TOKEN_EXPIRY
+        });
+
+        res.set("Cache-Control", "no-store");
+
+        return res.status(200).json({
+            success: true,
+            message: "Token refreshed successfully"
+        });
+
+    } catch (error) {
+        console.error("Refresh Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to refresh session"
+        });
+    }
+};
+
+
 // GET CURRENT LOGGED-IN USER
 const getCurrentUser = async (req, res) => {
     try {
@@ -260,6 +336,7 @@ const logout = async (req, res) => {
 module.exports = {
     signup,
     login,
+    refresh,
     getCurrentUser,
     logout
 };
