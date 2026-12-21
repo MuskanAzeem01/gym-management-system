@@ -25,6 +25,9 @@ const gymClassRoutes = require("./routes/gymClassRoutes");
 // Class booking management routes
 const bookingRoutes = require("./routes/bookingRoutes");
 
+// Equipment management routes
+const equipmentRoutes = require("./routes/equipmentRoutes");
+
 const app = express();
 
 // 1. CORS Configuration
@@ -71,7 +74,10 @@ app.use("/api/classes", gymClassRoutes);
 // 10. Class Booking Management APIs
 app.use("/api/bookings", bookingRoutes);
 
-// 11. Handle Unknown Routes
+// 11. Equipment Management APIs
+app.use("/api/equipment", equipmentRoutes);
+
+// 12. Handle Unknown Routes
 app.use((req, res) => {
     res.status(404).json({
         success: false,
@@ -79,7 +85,7 @@ app.use((req, res) => {
     });
 });
 
-// 12. Global Error Handler
+// 13. Global Error Handler
 app.use((err, req, res, next) => {
     console.error("Server Error:", err);
 

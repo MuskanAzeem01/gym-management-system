@@ -5,20 +5,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import {
-  FiActivity,
-  FiHome,
-  FiUsers,
-  FiCreditCard,
-  FiDollarSign,
-  FiCalendar,
-  FiLogOut,
-  FiBookOpen,
-  FiUser,
-  FiTarget,
-} from "react-icons/fi";
+import { FiActivity, FiLogOut } from "react-icons/fi";
 
 import api from "@/lib/api";
+import { sidebarConfig } from "./sidebarConfig";
 
 interface UserProfile {
   name?: string;
@@ -43,8 +33,7 @@ export default function Sidebar({
   const [logoutError, setLogoutError] = useState("");
   const [user, setUser] = useState<UserProfile | null>(null);
 
-  const isMemberPortal = pathname.startsWith("/member-");
-
+  // Fetch logged-in user profile
   useEffect(() => {
     let isMounted = true;
 
@@ -53,7 +42,6 @@ export default function Sidebar({
         const response = await api.get("/auth/me");
 
         const payload = response.data;
-
         const userData =
           payload.user ||
           payload.data?.user ||
@@ -68,22 +56,45 @@ export default function Sidebar({
       }
     };
 
-    fetchUser();
+    void fetchUser();
 
     return () => {
       isMounted = false;
     };
   }, []);
 
-  const getLinkClass = (path: string) =>
-    pathname === path
+  // Determine current user role
+  const fallbackRole = pathname.startsWith("/member-")
+    ? "member"
+    : pathname.startsWith("/trainer")
+      ? "trainer"
+      : "admin";
+
+  const role = (user?.role || fallbackRole).toLowerCase();
+
+  // Get navigation links according to role
+  const navigationLinks = sidebarConfig[role] || sidebarConfig.admin;
+
+  const isMemberPortal = role === "member";
+
+  // Active navigation styling
+  const getLinkClass = (href: string) => {
+    const path = href.split("#")[0];
+
+    const isActive =
+      pathname === path ||
+      (path !== "/" && pathname.startsWith(`${path}/`));
+
+    return isActive
       ? "flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/10 px-4 py-3 text-sm font-semibold text-primary"
       : "flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground";
+  };
 
   const closeSidebar = () => {
     setSidebarOpen(false);
   };
 
+  // Logout functionality
   const handleLogout = async () => {
     try {
       setLoggingOut(true);
@@ -91,9 +102,9 @@ export default function Sidebar({
 
       await api.post("/auth/logout");
 
+      setSidebarOpen(false);
       router.replace("/login");
       router.refresh();
-      setSidebarOpen(false);
     } catch (error) {
       console.error("Logout error:", error);
       setLogoutError("Logout failed. Please try again.");
@@ -102,11 +113,12 @@ export default function Sidebar({
     }
   };
 
+  // User display information
   const displayName =
     user?.name ||
     user?.fullName ||
     user?.email?.split("@")[0] ||
-    (isMemberPortal ? "Member" : "Gym Admin");
+    (isMemberPortal ? "Member" : "Gym Staff");
 
   const initials = displayName
     .split(" ")
@@ -121,7 +133,7 @@ export default function Sidebar({
         sidebarOpen ? "translate-x-0" : "-translate-x-full"
       }`}
     >
-      {/* GymFlow Logo */}
+      {/* Logo */}
       <div className="flex h-20 items-center gap-3 border-b border-border px-6">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary">
           <FiActivity className="text-2xl text-background" />
@@ -130,137 +142,45 @@ export default function Sidebar({
         <div>
           <h1 className="text-xl font-bold tracking-wide">GymFlow</h1>
           <p className="text-[10px] tracking-[0.2em] text-muted">
-            {isMemberPortal ? "MEMBER PORTAL" : "GYM PORTAL"}
+            {isMemberPortal
+              ? "MEMBER PORTAL"
+              : role === "trainer"
+                ? "TRAINER PORTAL"
+                : "ADMIN PORTAL"}
           </p>
         </div>
       </div>
 
-      {/* MEMBER NAVIGATION */}
-      {isMemberPortal ? (
-        <div className="px-5 pt-8">
-          <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-widest text-muted">
-            Member Workspace
-          </p>
+      {/* Role-based Navigation */}
+      <div className="px-5 pt-8">
+        <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-widest text-muted">
+          {isMemberPortal
+            ? "Member Workspace"
+            : role === "trainer"
+              ? "Trainer Workspace"
+              : "Admin Workspace"}
+        </p>
 
-          <nav className="space-y-2">
-            <Link
-              href="/member-booking"
-              className={getLinkClass("/member-booking")}
-              onClick={closeSidebar}
-            >
-              <FiHome size={18} />
-              My Dashboard
-            </Link>
+        <nav className="space-y-2">
+          {navigationLinks.map((item) => {
+            const Icon = item.icon;
 
-            <Link
-              href="/member-booking#classes"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground"
-              onClick={closeSidebar}
-            >
-              <FiCalendar size={18} />
-              Browse Classes
-            </Link>
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={getLinkClass(item.href)}
+                onClick={closeSidebar}
+              >
+                <Icon size={18} />
+                {item.name}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
 
-            <Link
-              href="/member-booking#my-bookings"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground"
-              onClick={closeSidebar}
-            >
-              <FiBookOpen size={18} />
-              My Bookings
-            </Link>
-
-            <Link
-              href="/member-nutrition"
-              className={getLinkClass("/member-nutrition")}
-              onClick={closeSidebar}
-            >
-              <FiTarget size={18} />
-              My Nutrition
-            </Link>
-
-            <Link
-              href="/member-booking#profile"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-muted transition hover:bg-background hover:text-foreground"
-              onClick={closeSidebar}
-            >
-              <FiUser size={18} />
-              My Profile
-            </Link>
-          </nav>
-        </div>
-      ) : (
-        /* ADMIN / TRAINER NAVIGATION */
-        <div className="px-5 pt-8">
-          <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-widest text-muted">
-            Workspace
-          </p>
-
-          <nav className="space-y-2">
-            <Link
-              href="/"
-              className={getLinkClass("/")}
-              onClick={closeSidebar}
-            >
-              <FiHome size={18} />
-              Overview
-            </Link>
-
-            <Link
-              href="/trainers"
-              className={getLinkClass("/trainers")}
-              onClick={closeSidebar}
-            >
-              <FiUsers size={18} />
-              Trainers
-            </Link>
-
-            <Link
-              href="/nutrition"
-              className={getLinkClass("/nutrition")}
-              onClick={closeSidebar}
-            >
-              <FiTarget size={18} />
-              Nutrition
-            </Link>
-          </nav>
-
-          <p className="mb-4 mt-9 px-3 text-xs font-semibold uppercase tracking-widest text-muted">
-            Management
-          </p>
-
-          <nav className="space-y-2">
-            <Link
-              href="/memberships"
-              className={getLinkClass("/memberships")}
-              onClick={closeSidebar}
-            >
-              <FiCreditCard size={18} />
-              Memberships
-            </Link>
-
-            <Link
-              href="/payments"
-              className={getLinkClass("/payments")}
-              onClick={closeSidebar}
-            >
-              <FiDollarSign size={18} />
-              Payments
-            </Link>
-
-            <Link
-              href="/booking"
-              className={getLinkClass("/booking")}
-              onClick={closeSidebar}
-            >
-              <FiCalendar size={18} />
-              Bookings
-            </Link>
-          </nav>
-        </div>
-      )}
-
-      {/* USER PROFILE AND LOGOUT */}
+      {/* User Profile and Logout */}
       <div className="mt-auto border-t border-border p-5">
         <div className="flex items-center gap-3 rounded-xl bg-background p-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15 font-bold text-primary">
@@ -272,10 +192,8 @@ export default function Sidebar({
               {displayName}
             </p>
 
-            <p className="text-xs text-muted">
-              {isMemberPortal
-                ? "Member"
-                : user?.role || "Gym Staff"}
+            <p className="text-xs capitalize text-muted">
+              {role}
             </p>
           </div>
 
