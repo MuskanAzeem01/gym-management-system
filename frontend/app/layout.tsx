@@ -16,11 +16,10 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "GymFlow | Gym Management System",
+    default: "GymFlow",
     template: "%s | GymFlow",
   },
-  description:
-    "GymFlow is a modern gym management system for managing members, trainers, memberships, attendance, and fitness progress.",
+  description: "GymFlow - Complete Gym Management System",
 };
 
 export default function RootLayout({

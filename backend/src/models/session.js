@@ -1,32 +1,6 @@
 
 const mongoose = require("mongoose");
 
-const refreshTokenReplaySchema = new mongoose.Schema(
-    {
-        oldTokenHash: {
-            type: String,
-            required: true
-        },
-        encryptedReplacementToken: {
-            type: String,
-            required: true
-        },
-        iv: {
-            type: String,
-            required: true
-        },
-        authTag: {
-            type: String,
-            required: true
-        },
-        graceExpiresAt: {
-            type: Date,
-            required: true
-        }
-    },
-    { _id: false }
-);
-
 const sessionSchema = new mongoose.Schema(
     {
         user: {
@@ -42,14 +16,9 @@ const sessionSchema = new mongoose.Schema(
             select: false
         },
 
+        // Previously used refresh token hashes
         previousTokenHashes: {
             type: [String],
-            default: [],
-            select: false
-        },
-
-        refreshTokenReplay: {
-            type: [refreshTokenReplaySchema],
             default: [],
             select: false
         },
@@ -87,6 +56,7 @@ const sessionSchema = new mongoose.Schema(
     }
 );
 
+// Automatically delete expired sessions
 sessionSchema.index(
     { expiresAt: 1 },
     { expireAfterSeconds: 0 }

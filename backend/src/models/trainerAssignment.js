@@ -1,45 +1,29 @@
-
 const mongoose = require("mongoose");
 
+// Trainer aur Member ke darmiyan assignment ka schema
 const trainerAssignmentSchema = new mongoose.Schema(
     {
-        // Trainer collection identify karega
-        trainerModel: {
-            type: String,
-            enum: ["Trainer", "User"],
-            default: "Trainer",
-            required: true
-        },
-
-        // Trainer ID: Trainer ya User collection
+        // Assigned trainer ki MongoDB ID
         trainer: {
             type: mongoose.Schema.Types.ObjectId,
-            refPath: "trainerModel",
+            ref: "Trainer",
             required: true
         },
 
-        // Assigned member
+        // Assigned member ki User model ID
         member: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
             required: true
         },
 
-        // Assignment kis admin ne create ki
-        assignedBy: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "User",
-            required: function () {
-                return this.trainerModel === "User";
-            }
-        },
-
-        // Developer B ka existing field
+        // Assignment create hone ki date
         assignedDate: {
             type: Date,
             default: Date.now
         },
 
+        // Assignment ki current status
         status: {
             type: String,
             enum: ["Active", "Inactive"],
@@ -51,32 +35,11 @@ const trainerAssignmentSchema = new mongoose.Schema(
     }
 );
 
-// Duplicate active assignments prevent karna
+// Ek member ko same trainer ke saath duplicate active assignment se bachana
 trainerAssignmentSchema.index(
-    {
-        trainerModel: 1,
-        trainer: 1,
-        member: 1
-    },
-    {
-        unique: true,
-        partialFilterExpression: {
-            status: "Active"
-        }
-    }
+    { trainer: 1, member: 1 },
+    { unique: true }
 );
-
-// Query performance indexes
-trainerAssignmentSchema.index({
-    trainerModel: 1,
-    trainer: 1,
-    status: 1
-});
-
-trainerAssignmentSchema.index({
-    member: 1,
-    status: 1
-});
 
 const TrainerAssignment = mongoose.model(
     "TrainerAssignment",

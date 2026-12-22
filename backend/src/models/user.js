@@ -6,8 +6,7 @@ const userSchema = new mongoose.Schema(
         name: {
             type: String,
             required: true,
-            trim: true,
-            maxlength: 80
+            trim: true
         },
 
         email: {
@@ -15,22 +14,18 @@ const userSchema = new mongoose.Schema(
             required: true,
             unique: true,
             lowercase: true,
-            trim: true,
-            maxlength: 254
+            trim: true
         },
 
         password: {
             type: String,
             required: true,
-            minlength: 8,
-            select: false
+            minlength: 8
         },
 
         phone: {
             type: String,
-            required: true,
-            trim: true,
-            maxlength: 20
+            required: true
         },
 
         role: {
@@ -42,49 +37,6 @@ const userSchema = new mongoose.Schema(
         isActive: {
             type: Boolean,
             default: true
-        },
-
-        // Email Verification Fields
-        isEmailVerified: {
-            type: Boolean,
-            default: false
-        },
-
-        emailVerificationOTPHash: {
-            type: String,
-            select: false,
-            default: undefined
-        },
-
-        emailVerificationExpiresAt: {
-            type: Date,
-            select: false,
-            default: undefined
-        },
-
-        emailVerificationAttempts: {
-            type: Number,
-            default: 0,
-            select: false
-        },
-
-        emailVerificationLastSentAt: {
-            type: Date,
-            select: false,
-            default: undefined
-        },
-
-        // Password Reset Fields
-        resetPasswordTokenHash: {
-            type: String,
-            select: false,
-            default: undefined
-        },
-
-        resetPasswordExpiresAt: {
-            type: Date,
-            select: false,
-            default: undefined
         }
     },
     {

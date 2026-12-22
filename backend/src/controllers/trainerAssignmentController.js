@@ -1,21 +1,14 @@
-
 const mongoose = require("mongoose");
-
 const User = require("../models/user");
 const Trainer = require("../models/trainer");
-const TrainerAssignment = require("../models/trainerAssignment");
 const assignmentService = require("../services/trainerAssignmentService");
 
-const isValidObjectId = (id) => mongoose.isValidObjectId(id);
-
-// ==========================================
-// DEVELOPER B: CREATE ASSIGNMENT (Trainer model)
-// ==========================================
-
+// Assign a member to a trainer
 const createAssignment = async (req, res) => {
     try {
         const { trainer, member } = req.body;
 
+        // Check required IDs
         if (!trainer || !member) {
             return res.status(400).json({
                 success: false,
@@ -23,48 +16,54 @@ const createAssignment = async (req, res) => {
             });
         }
 
-        if (!isValidObjectId(trainer) || !isValidObjectId(member)) {
+        // Validate MongoDB IDs
+        if (
+            !mongoose.isValidObjectId(trainer) ||
+            !mongoose.isValidObjectId(member)
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid trainer or member ID"
             });
         }
 
+        // Check whether trainer exists
         const trainerExists = await Trainer.findById(trainer);
 
-        if (!trainerExists || trainerExists.status !== "Active") {
+        if (!trainerExists) {
             return res.status(404).json({
                 success: false,
-                message: "Active trainer not found"
+                message: "Trainer not found"
             });
         }
 
+        // Check whether user exists and has member role
         const memberExists = await User.findOne({
             _id: member,
-            role: "member",
-            isActive: true
+            role: "member"
         });
 
         if (!memberExists) {
             return res.status(404).json({
                 success: false,
-                message: "Active member not found"
+                message: "Member not found"
             });
         }
 
+        // Create assignment
         const assignment = await assignmentService.createAssignment({
-            trainerModel: "Trainer",
             trainer,
-            member,
-            status: "Active"
+            member
         });
 
-        return res.status(201).json({
+        res.status(201).json({
             success: true,
             message: "Member assigned to trainer successfully",
             data: assignment
         });
+
     } catch (error) {
+        // Prevent duplicate trainer-member assignments
         if (error.code === 11000) {
             return res.status(409).json({
                 success: false,
@@ -72,57 +71,43 @@ const createAssignment = async (req, res) => {
             });
         }
 
-        console.error("Create assignment error:", error);
-
-        return res.status(500).json({
+        res.status(400).json({
             success: false,
-            message: "Unable to create assignment"
+            message: error.message
         });
     }
 };
 
-// ==========================================
-// DEVELOPER B: GET ALL ASSIGNMENTS
-// ==========================================
-
+// Get all trainer-member assignments
 const getAllAssignments = async (req, res) => {
     try {
-        const assignments = await TrainerAssignment.find()
-            .populate("trainer", "fullName name email specialization phone role")
-            .populate("member", "name email phone role isActive")
-            .sort({ createdAt: -1 });
+        const assignments = await assignmentService.getAllAssignments();
 
-        return res.status(200).json({
+        res.status(200).json({
             success: true,
             count: assignments.length,
             data: assignments
         });
-    } catch (error) {
-        console.error("Get assignments error:", error);
 
-        return res.status(500).json({
+    } catch (error) {
+        res.status(500).json({
             success: false,
-            message: "Unable to fetch assignments"
+            message: error.message
         });
     }
 };
 
-// ==========================================
-// DEVELOPER B: GET SEPARATE TRAINER ASSIGNMENTS
-// ==========================================
-
+// Get assignments for a specific trainer
 const getTrainerAssignments = async (req, res) => {
     try {
-        const { trainerId } = req.params;
-
-        if (!isValidObjectId(trainerId)) {
+        if (!mongoose.isValidObjectId(req.params.trainerId)) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid trainer ID"
             });
         }
 
-        const trainer = await Trainer.findById(trainerId);
+        const trainer = await Trainer.findById(req.params.trainerId);
 
         if (!trainer) {
             return res.status(404).json({
@@ -131,45 +116,37 @@ const getTrainerAssignments = async (req, res) => {
             });
         }
 
-        const assignments = await TrainerAssignment.find({
-            trainerModel: "Trainer",
-            trainer: trainerId
-        })
-            .populate("trainer", "fullName email specialization")
-            .populate("member", "name email phone")
-            .sort({ createdAt: -1 });
+        const assignments = await assignmentService.getTrainerAssignments(
+            req.params.trainerId
+        );
 
-        return res.status(200).json({
+        res.status(200).json({
             success: true,
             count: assignments.length,
             data: assignments
         });
-    } catch (error) {
-        console.error("Get trainer assignments error:", error);
 
-        return res.status(500).json({
+    } catch (error) {
+        res.status(500).json({
             success: false,
-            message: "Unable to fetch trainer assignments"
+            message: error.message
         });
     }
 };
 
-// ==========================================
-// DEVELOPER B: UPDATE ASSIGNMENT STATUS
-// ==========================================
-
+// Update assignment status
 const updateAssignment = async (req, res) => {
     try {
-        const { id } = req.params;
-        const { status } = req.body;
-
-        if (!isValidObjectId(id)) {
+        if (!mongoose.isValidObjectId(req.params.id)) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid assignment ID"
             });
         }
 
+        const { status } = req.body;
+
+        // Only allow Active or Inactive status
         if (!["Active", "Inactive"].includes(status)) {
             return res.status(400).json({
                 success: false,
@@ -178,7 +155,7 @@ const updateAssignment = async (req, res) => {
         }
 
         const assignment = await assignmentService.updateAssignment(
-            id,
+            req.params.id,
             { status }
         );
 
@@ -189,37 +166,33 @@ const updateAssignment = async (req, res) => {
             });
         }
 
-        return res.status(200).json({
+        res.status(200).json({
             success: true,
             message: "Assignment updated successfully",
             data: assignment
         });
-    } catch (error) {
-        console.error("Update assignment error:", error);
 
-        return res.status(500).json({
+    } catch (error) {
+        res.status(400).json({
             success: false,
-            message: "Unable to update assignment"
+            message: error.message
         });
     }
 };
 
-// ==========================================
-// DEVELOPER B: DELETE ASSIGNMENT
-// ==========================================
-
+// Delete assignment
 const deleteAssignment = async (req, res) => {
     try {
-        const { id } = req.params;
-
-        if (!isValidObjectId(id)) {
+        if (!mongoose.isValidObjectId(req.params.id)) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid assignment ID"
             });
         }
 
-        const assignment = await assignmentService.deleteAssignment(id);
+        const assignment = await assignmentService.deleteAssignment(
+            req.params.id
+        );
 
         if (!assignment) {
             return res.status(404).json({
@@ -228,241 +201,15 @@ const deleteAssignment = async (req, res) => {
             });
         }
 
-        return res.status(200).json({
+        res.status(200).json({
             success: true,
             message: "Assignment deleted successfully"
         });
+
     } catch (error) {
-        console.error("Delete assignment error:", error);
-
-        return res.status(500).json({
+        res.status(400).json({
             success: false,
-            message: "Unable to delete assignment"
-        });
-    }
-};
-
-// ==========================================
-// DEVELOPER A: GET ALL USER-BASED TRAINERS
-// ==========================================
-
-const getAllTrainers = async (req, res) => {
-    try {
-        const trainers = await User.find({
-            role: "trainer",
-            isActive: true
-        })
-            .select("_id name email phone role")
-            .sort({ name: 1 })
-            .lean();
-
-        return res.status(200).json({
-            success: true,
-            trainers
-        });
-    } catch (error) {
-        console.error("Get trainers error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to fetch trainers"
-        });
-    }
-};
-
-// ==========================================
-// DEVELOPER A: GET TRAINER'S ASSIGNED MEMBERS
-// ==========================================
-
-const getTrainerMembers = async (req, res) => {
-    try {
-        const { trainerId } = req.params;
-
-        if (!isValidObjectId(trainerId)) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid trainer ID"
-            });
-        }
-
-        const trainer = await User.findOne({
-            _id: trainerId,
-            role: "trainer",
-            isActive: true
-        }).select("_id");
-
-        if (!trainer) {
-            return res.status(404).json({
-                success: false,
-                message: "Active trainer not found"
-            });
-        }
-
-        const assignments = await TrainerAssignment.find({
-            trainerModel: "User",
-            trainer: trainerId,
-            status: "Active"
-        })
-            .populate("member", "name email phone role isActive")
-            .sort({ createdAt: -1 })
-            .lean();
-
-        const members = assignments
-            .filter(
-                (assignment) =>
-                    assignment.member &&
-                    assignment.member.isActive &&
-                    assignment.member.role === "member"
-            )
-            .map((assignment) => ({
-                ...assignment.member,
-                assignmentId: assignment._id,
-                assignedAt: assignment.createdAt
-            }));
-
-        return res.status(200).json({
-            success: true,
-            trainerId,
-            members
-        });
-    } catch (error) {
-        console.error("Get trainer members error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to fetch trainer members"
-        });
-    }
-};
-
-// ==========================================
-// DEVELOPER A: ASSIGN MEMBER TO USER TRAINER
-// ==========================================
-
-const assignMemberToTrainer = async (req, res) => {
-    try {
-        const { trainerId } = req.params;
-        const { memberId } = req.body;
-
-        if (!isValidObjectId(trainerId) || !isValidObjectId(memberId)) {
-            return res.status(400).json({
-                success: false,
-                message: "Valid trainer ID and member ID are required"
-            });
-        }
-
-        if (trainerId === memberId) {
-            return res.status(400).json({
-                success: false,
-                message: "A trainer cannot be assigned as their own member"
-            });
-        }
-
-        const trainer = await User.findOne({
-            _id: trainerId,
-            role: "trainer",
-            isActive: true
-        }).select("_id");
-
-        if (!trainer) {
-            return res.status(404).json({
-                success: false,
-                message: "Active trainer not found"
-            });
-        }
-
-        const member = await User.findOne({
-            _id: memberId,
-            role: "member",
-            isActive: true
-        }).select("_id");
-
-        if (!member) {
-            return res.status(404).json({
-                success: false,
-                message: "Active member not found"
-            });
-        }
-
-        const assignment = await TrainerAssignment.create({
-            trainerModel: "User",
-            trainer: trainerId,
-            member: memberId,
-            assignedBy: req.user._id || req.user.id,
-            status: "Active"
-        });
-
-        return res.status(201).json({
-            success: true,
-            message: "Member assigned to trainer successfully",
-            assignment
-        });
-    } catch (error) {
-        console.error("Assign member error:", error);
-
-        if (error.code === 11000) {
-            return res.status(409).json({
-                success: false,
-                message: "This member is already assigned to this trainer"
-            });
-        }
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to assign member to trainer"
-        });
-    }
-};
-
-// ==========================================
-// DEVELOPER A: UNASSIGN MEMBER FROM USER TRAINER
-// ==========================================
-
-const unassignMemberFromTrainer = async (req, res) => {
-    try {
-        const { trainerId, memberId } = req.params;
-
-        if (!isValidObjectId(trainerId) || !isValidObjectId(memberId)) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid trainer ID or member ID"
-            });
-        }
-
-        const assignment = await TrainerAssignment.findOneAndUpdate(
-            {
-                trainerModel: "User",
-                trainer: trainerId,
-                member: memberId,
-                status: "Active"
-            },
-            {
-                $set: { status: "Inactive" }
-            },
-            {
-                new: true,
-                runValidators: true
-            }
-        );
-
-        if (!assignment) {
-            return res.status(404).json({
-                success: false,
-                message: "Active trainer assignment not found"
-            });
-        }
-
-        return res.status(200).json({
-            success: true,
-            message: "Member unassigned from trainer successfully",
-            assignment
-        });
-    } catch (error) {
-        console.error("Unassign member error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to unassign member"
+            message: error.message
         });
     }
 };
@@ -472,9 +219,5 @@ module.exports = {
     getAllAssignments,
     getTrainerAssignments,
     updateAssignment,
-    deleteAssignment,
-    getAllTrainers,
-    getTrainerMembers,
-    assignMemberToTrainer,
-    unassignMemberFromTrainer
+    deleteAssignment
 };

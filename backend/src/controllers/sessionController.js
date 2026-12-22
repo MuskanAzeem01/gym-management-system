@@ -25,8 +25,6 @@ const REFRESH_TOKEN_EXPIRY = 7 * 24 * 60 * 60 * 1000;
 
 // REFRESH ACCESS TOKEN
 const refreshAccessToken = async (req, res) => {
-    res.set("Cache-Control", "no-store");
-
     try {
         if (!process.env.JWT_SECRET) {
             throw new Error("JWT_SECRET is not configured");
@@ -35,9 +33,6 @@ const refreshAccessToken = async (req, res) => {
         const refreshToken = req.cookies?.refreshToken;
 
         if (!refreshToken) {
-            res.clearCookie("accessToken", cookieOptions);
-            res.clearCookie("refreshToken", cookieOptions);
-
             return res.status(401).json({
                 success: false,
                 message: "Refresh token is required. Please login again."
@@ -46,11 +41,7 @@ const refreshAccessToken = async (req, res) => {
 
         const result = await rotateSession(refreshToken, req);
 
-        // Both a fresh rotation and a valid replay are successful.
-        if (
-            result.status !== "rotated" &&
-            result.status !== "replayed"
-        ) {
+        if (result.status !== "rotated") {
             res.clearCookie("accessToken", cookieOptions);
             res.clearCookie("refreshToken", cookieOptions);
 
@@ -62,7 +53,7 @@ const refreshAccessToken = async (req, res) => {
             });
         }
 
-        // Verify that the account still exists and is active.
+        // Verify that the account still exists and is active
         const user = await User.findById(result.session.user)
             .select("-password");
 
@@ -78,7 +69,7 @@ const refreshAccessToken = async (req, res) => {
             });
         }
 
-        // Generate a new short-lived access token.
+        // Generate a new short-lived access token
         const accessToken = jwt.sign(
             {
                 sub: user._id.toString(),
@@ -90,17 +81,18 @@ const refreshAccessToken = async (req, res) => {
             }
         );
 
-        // Set access token cookie.
+        // Set new cookies
         res.cookie("accessToken", accessToken, {
             ...cookieOptions,
             maxAge: ACCESS_TOKEN_EXPIRY
         });
 
-        // For replay, this is the same replacement refresh token.
         res.cookie("refreshToken", result.refreshToken, {
             ...cookieOptions,
             maxAge: REFRESH_TOKEN_EXPIRY
         });
+
+        res.set("Cache-Control", "no-store");
 
         return res.status(200).json({
             success: true,
@@ -120,8 +112,6 @@ const refreshAccessToken = async (req, res) => {
 
 // LOGOUT
 const logout = async (req, res) => {
-    res.set("Cache-Control", "no-store");
-
     try {
         const refreshToken = req.cookies?.refreshToken;
 
@@ -135,6 +125,8 @@ const logout = async (req, res) => {
 
         res.clearCookie("accessToken", cookieOptions);
         res.clearCookie("refreshToken", cookieOptions);
+
+        res.set("Cache-Control", "no-store");
 
         return res.status(200).json({
             success: true,
