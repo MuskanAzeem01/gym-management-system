@@ -9,6 +9,14 @@ const {
     revokeSession
 } = require("../services/sessionService");
 
+const sendEmail = require("../services/emailService");
+
+const {
+    generateOTP,
+    hashOTP,
+    OTP_EXPIRY
+} = require("../services/emailVerificationService");
+
 const ACCESS_TOKEN_EXPIRY = 15 * 60 * 1000;
 const REFRESH_TOKEN_EXPIRY = 7 * 24 * 60 * 60 * 1000;
 
@@ -17,6 +25,21 @@ const cookieOptions = {
     secure: process.env.NODE_ENV === "production",
     sameSite: process.env.COOKIE_SAME_SITE || "lax",
     path: "/"
+};
+
+// Escape user-provided text before inserting it into HTML
+const escapeHTML = (value) => {
+    return value.replace(/[&<>"']/g, (character) => {
+        const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        };
+
+        return entities[character];
+    });
 };
 
 // SIGNUP
@@ -67,25 +90,95 @@ const signup = async (req, res) => {
             });
         }
 
+        if (!process.env.OTP_SECRET) {
+            throw new Error("OTP_SECRET is not configured");
+        }
+
         const hashedPassword = await bcrypt.hash(password, 12);
+
+        const otp = generateOTP();
+        const otpHash = hashOTP(otp);
+        const otpExpiresAt = new Date(Date.now() + OTP_EXPIRY);
 
         const user = await User.create({
             name: cleanName,
             email: cleanEmail,
             password: hashedPassword,
             phone: cleanPhone,
-            role: "member"
+            role: "member",
+            isEmailVerified: false,
+            emailVerificationOTPHash: otpHash,
+            emailVerificationExpiresAt: otpExpiresAt,
+            emailVerificationAttempts: 0,
+            emailVerificationLastSentAt: new Date()
         });
+
+        const safeName = escapeHTML(cleanName);
+
+        const html = `
+            <div style="font-family: Arial, sans-serif; max-width: 500px; margin: auto; padding: 24px; color: #222;">
+                <h2 style="color: #f36b21;">Welcome to GymFlow!</h2>
+
+                <p>Hi ${safeName},</p>
+
+                <p>Please use the verification code below to verify your email address.</p>
+
+                <div style="background: #fff3eb; padding: 18px; text-align: center; border-radius: 8px;">
+                    <h1 style="letter-spacing: 8px; color: #f36b21; margin: 0;">
+                        ${otp}
+                    </h1>
+                </div>
+
+                <p>This code expires in 10 minutes.</p>
+
+                <p>If you did not create this account, you can ignore this email.</p>
+
+                <p>Regards,<br>GymFlow Team</p>
+            </div>
+        `;
+
+        const text = `
+Welcome to GymFlow!
+
+Hi ${cleanName},
+
+Your email verification code is: ${otp}
+
+This code expires in 10 minutes.
+
+If you did not create this account, you can ignore this email.
+
+GymFlow Team
+        `;
+
+        try {
+            await sendEmail({
+                to: cleanEmail,
+                subject: "Verify your GymFlow email address",
+                html,
+                text
+            });
+        } catch (emailError) {
+            console.error("Verification Email Error:", emailError);
+
+            return res.status(503).json({
+                success: false,
+                message: "Your account was created but the verification email could not be sent. Please try resending the code."
+            });
+        }
+
+        res.set("Cache-Control", "no-store");
 
         return res.status(201).json({
             success: true,
-            message: "Account created successfully",
+            message: "Account created. Please check your email for the verification code.",
             user: {
                 id: user._id,
                 name: user.name,
                 email: user.email,
                 phone: user.phone,
-                role: user.role
+                role: user.role,
+                isEmailVerified: user.isEmailVerified
             }
         });
 
@@ -127,7 +220,7 @@ const login = async (req, res) => {
 
         const user = await User.findOne({
             email: cleanEmail
-        });
+        }).select("+password");
 
         if (!user || !user.isActive) {
             return res.status(401).json({
@@ -145,6 +238,15 @@ const login = async (req, res) => {
             return res.status(401).json({
                 success: false,
                 message: "Invalid email or password"
+            });
+        }
+
+        // Email verification check
+        if (!user.isEmailVerified) {
+            return res.status(403).json({
+                success: false,
+                code: "EMAIL_NOT_VERIFIED",
+                message: "Please verify your email before logging in."
             });
         }
 
@@ -184,7 +286,8 @@ const login = async (req, res) => {
                 id: user._id,
                 name: user.name,
                 email: user.email,
-                role: user.role
+                role: user.role,
+                isEmailVerified: user.isEmailVerified
             }
         });
 

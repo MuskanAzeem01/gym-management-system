@@ -2,12 +2,19 @@
 const crypto = require("crypto");
 const Session = require("../models/session");
 
-// Generate a secure random refresh token
+const {
+    encryptRefreshToken,
+    decryptRefreshToken
+} = require("./refreshTokenEncryptionService");
+
+const SESSION_DURATION = 7 * 24 * 60 * 60 * 1000;
+const REPLAY_GRACE_PERIOD = 10 * 1000;
+const MAX_PREVIOUS_TOKENS = 20;
+
 const generateRefreshToken = () => {
     return crypto.randomBytes(64).toString("hex");
 };
 
-// Hash refresh token using SHA-256
 const hashRefreshToken = (token) => {
     return crypto
         .createHash("sha256")
@@ -20,9 +27,7 @@ const createSession = async (user, req) => {
     const refreshToken = generateRefreshToken();
     const refreshTokenHash = hashRefreshToken(refreshToken);
 
-    const expiresAt = new Date(
-        Date.now() + 7 * 24 * 60 * 60 * 1000
-    );
+    const expiresAt = new Date(Date.now() + SESSION_DURATION);
 
     const session = await Session.create({
         user: user._id,
@@ -53,7 +58,7 @@ const findSession = async (refreshToken) => {
     }).select("+refreshTokenHash");
 };
 
-// ROTATE REFRESH TOKEN ATOMICALLY
+// ROTATE REFRESH TOKEN
 const rotateSession = async (refreshToken, req) => {
     if (
         typeof refreshToken !== "string" ||
@@ -69,10 +74,17 @@ const rotateSession = async (refreshToken, req) => {
     const now = new Date();
 
     const newExpiry = new Date(
-        now.getTime() + 7 * 24 * 60 * 60 * 1000
+        now.getTime() + SESSION_DURATION
     );
 
-    // Only one request can replace the current token
+    const graceExpiresAt = new Date(
+        now.getTime() + REPLAY_GRACE_PERIOD
+    );
+
+    // Encrypt replacement token for duplicate-request replay.
+    const encrypted = encryptRefreshToken(newRefreshToken);
+
+    // Atomically rotate the current refresh token.
     const session = await Session.findOneAndUpdate(
         {
             refreshTokenHash: oldTokenHash,
@@ -85,16 +97,26 @@ const rotateSession = async (refreshToken, req) => {
                 replacedByTokenHash: newTokenHash,
                 expiresAt: newExpiry,
                 userAgent: req.get("user-agent") || null,
-                ipAddress: req.ip || null
+                ipAddress: req.ip || null,
+                refreshTokenReplay: [{
+                    oldTokenHash,
+                    encryptedReplacementToken: encrypted.encryptedToken,
+                    iv: encrypted.iv,
+                    authTag: encrypted.authTag,
+                    graceExpiresAt
+                }]
             },
             $push: {
-                previousTokenHashes: oldTokenHash
+                previousTokenHashes: {
+                    $each: [oldTokenHash],
+                    $slice: -MAX_PREVIOUS_TOKENS
+                }
             }
         },
-        {
-            new: true,
-            runValidators: true
-        }
+       {
+          returnDocument: "after",
+          runValidators: true
+       }
     );
 
     if (session) {
@@ -105,12 +127,42 @@ const rotateSession = async (refreshToken, req) => {
         };
     }
 
-    // Check whether this token was already used
+    // Check for a duplicate request within the grace period.
+    const replaySession = await Session.findOne({
+        "refreshTokenReplay.oldTokenHash": oldTokenHash,
+        "refreshTokenReplay.graceExpiresAt": { $gt: now },
+        revokedAt: null,
+        expiresAt: { $gt: now }
+    }).select("+refreshTokenReplay");
+
+    if (replaySession) {
+        const replayRecord = replaySession.refreshTokenReplay.find(
+            (record) =>
+                record.oldTokenHash === oldTokenHash &&
+                record.graceExpiresAt > now
+        );
+
+        if (replayRecord) {
+            const replacementToken = decryptRefreshToken({
+                encryptedToken: replayRecord.encryptedReplacementToken,
+                iv: replayRecord.iv,
+                authTag: replayRecord.authTag
+            });
+
+            return {
+                status: "replayed",
+                session: replaySession,
+                refreshToken: replacementToken
+            };
+        }
+    }
+
+    // Detect reuse outside the grace period.
     const reusedSession = await Session.findOne({
         previousTokenHashes: oldTokenHash,
         revokedAt: null,
         expiresAt: { $gt: now }
-    }).select("+previousTokenHashes");
+    });
 
     if (reusedSession) {
         await Session.updateOne(
@@ -144,7 +196,7 @@ const revokeSession = async (sessionId) => {
             }
         },
         {
-            new: true
+            returnDocument: "after"
         }
     );
 };
