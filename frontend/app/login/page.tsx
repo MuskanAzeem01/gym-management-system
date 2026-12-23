@@ -62,7 +62,7 @@ export default function LoginPage() {
      // Role ke mutabiq portal open karo
 // Redirect users to their separate portals based on role
 if (role === "admin") {
-  router.replace("/trainers");
+  router.replace("/dashboard");
 } else if (role === "trainer") {
   router.replace("/trainer");
 } else if (role === "member") {

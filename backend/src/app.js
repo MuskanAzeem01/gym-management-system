@@ -8,6 +8,7 @@ const authRoutes = require("./routes/authRoutes");
 const sessionRoutes = require("./routes/sessionRoutes");
 const trainerRoutes = require("./routes/trainerRoutes");
 const trainerAssignmentRoutes = require("./routes/trainerAssignmentRoutes");
+const memberRoutes = require("./routes/memberRoutes");
 
 // Membership routes
 const membershipPlanRoutes = require("./routes/membershipPlanRoutes");
@@ -27,6 +28,9 @@ const bookingRoutes = require("./routes/bookingRoutes");
 
 // Equipment management routes
 const equipmentRoutes = require("./routes/equipmentRoutes");
+
+// Dashboard routes
+const dashboardRoutes = require("./routes/dashboardRoutes");
 
 const app = express();
 
@@ -58,26 +62,32 @@ app.use("/api/auth", sessionRoutes);
 app.use("/api/trainers", trainerRoutes);
 app.use("/api/trainer-assignments", trainerAssignmentRoutes);
 
-// 6. Membership Routes
+// 6. Member Routes
+app.use("/api/members", memberRoutes);
+
+// 7. Membership Routes
 app.use("/api/membership-plans", membershipPlanRoutes);
 app.use("/api/memberships", membershipRoutes);
 
-// 7. Nutrition Routes
+// 8. Nutrition Routes
 app.use("/api/nutrition", nutritionRoutes);
 
-// 8. Payment Routes
+// 9. Payment Routes
 app.use("/api/payments", paymentRoutes);
 
-// 9. Gym Class Management APIs
+// 10. Gym Class Management APIs
 app.use("/api/classes", gymClassRoutes);
 
-// 10. Class Booking Management APIs
+// 11. Class Booking Management APIs
 app.use("/api/bookings", bookingRoutes);
 
-// 11. Equipment Management APIs
+// 12. Equipment Management APIs
 app.use("/api/equipment", equipmentRoutes);
 
-// 12. Handle Unknown Routes
+// 13. Admin Dashboard APIs
+app.use("/api/dashboard", dashboardRoutes);
+
+// 14. Handle Unknown Routes
 app.use((req, res) => {
     res.status(404).json({
         success: false,
@@ -85,7 +95,7 @@ app.use((req, res) => {
     });
 });
 
-// 13. Global Error Handler
+// 15. Global Error Handler
 app.use((err, req, res, next) => {
     console.error("Server Error:", err);
 

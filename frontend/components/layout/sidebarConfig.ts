@@ -3,7 +3,6 @@ import type { ComponentType } from "react";
 
 import {
   FiHome,
- 
   FiCreditCard,
   FiDollarSign,
   FiCalendar,
@@ -13,7 +12,6 @@ import {
   FiBookOpen,
   FiUsers,
   FiUser,
-  
 } from "react-icons/fi";
 
 // Common navigation item type
@@ -26,13 +24,13 @@ export interface SidebarLink {
 // Separate navigation for each user role
 export const sidebarConfig: Record<string, SidebarLink[]> = {
   admin: [
-  { name: "Overview", href: "/", icon: FiHome },
-  { name: "Trainers", href: "/trainers", icon: FiUsers },
-  { name: "Memberships", href: "/memberships", icon: FiCreditCard },
-  { name: "Payments", href: "/payments", icon: FiDollarSign },
-  { name: "Bookings", href: "/booking", icon: FiCalendar },
-  { name: "Equipment", href: "/equipment", icon: FiTool },
-],
+    { name: "Overview", href: "/dashboard", icon: FiHome },
+    { name: "Trainers", href: "/trainers", icon: FiUsers },
+    { name: "Memberships", href: "/memberships", icon: FiCreditCard },
+    { name: "Payments", href: "/payments", icon: FiDollarSign },
+    { name: "Bookings", href: "/booking", icon: FiCalendar },
+    { name: "Equipment", href: "/equipment", icon: FiTool },
+  ],
 
   trainer: [
     { name: "Overview", href: "/trainer", icon: FiHome },

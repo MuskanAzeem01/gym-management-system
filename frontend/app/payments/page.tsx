@@ -31,6 +31,8 @@ import PaymentTransactionModal from "@/components/payments/PaymentTransactionMod
 import RefundModal from "@/components/payments/RefundModal";
 
 // API functions
+import { getAllMembers } from "@/lib/memberApi";
+
 import {
   getFinanceOverview,
   getPendingDues,
@@ -64,6 +66,7 @@ interface Membership {
     name: string;
     price: number;
   };
+  status?: string;
 }
 
 // Finance statistics interface
@@ -118,11 +121,13 @@ export default function PaymentsPage() {
         pendingResponse,
         paymentsResponse,
         membershipsResponse,
+        membersResponse,
       ] = await Promise.all([
         getFinanceOverview(),
         getPendingDues(),
         getAllPayments(),
         getAllMemberships(),
+        getAllMembers(),
       ]);
 
       // Finance overview
@@ -142,31 +147,24 @@ export default function PaymentsPage() {
       setPendingPayments(pendingResponse.data ?? []);
 
       // Membership records
+      // Backend returns { success, count, memberships }
       const membershipRecords: Membership[] =
-        membershipsResponse.data ?? [];
+        membershipsResponse.memberships ??
+        membershipsResponse.data ??
+        [];
 
       setMemberships(membershipRecords);
 
-      // Extract unique members
-      const uniqueMembers = new Map<string, Member>();
+      // Registered members directly from User collection
+      const memberRecords: Member[] = membersResponse.data ?? [];
 
-      membershipRecords.forEach((membership) => {
-        const member = membership.member;
-
-        if (
-          member &&
-          typeof member === "object" &&
-          member._id
-        ) {
-          uniqueMembers.set(member._id, {
-            _id: member._id,
-            name: member.name || "Unknown Member",
-            email: member.email || "",
-          });
-        }
-      });
-
-      setMembers(Array.from(uniqueMembers.values()));
+      setMembers(
+        memberRecords.map((member) => ({
+          _id: member._id,
+          name: member.name,
+          email: member.email,
+        }))
+      );
     } catch (err) {
       console.error("Payments dashboard error:", err);
 
@@ -196,7 +194,6 @@ export default function PaymentsPage() {
           return;
         }
 
-        // Load finance data after verification
         await fetchDashboardData();
       } catch (err: unknown) {
         if (!isActive) return;
@@ -247,7 +244,12 @@ export default function PaymentsPage() {
 
   // Memberships without existing payment records
   const availableMemberships = memberships.filter((membership) => {
-    return !payments.some((payment) => {
+    const membershipMemberId =
+      typeof membership.member === "string"
+        ? membership.member
+        : membership.member?._id;
+
+    const hasPayment = payments.some((payment) => {
       const paymentMembership = payment.membership;
 
       const paymentMembershipId =
@@ -257,6 +259,8 @@ export default function PaymentsPage() {
 
       return paymentMembershipId === membership._id;
     });
+
+    return Boolean(membershipMemberId) && !hasPayment;
   });
 
   // Create payment record
@@ -441,7 +445,6 @@ export default function PaymentsPage() {
         <div className="mx-auto max-w-7xl space-y-8 p-5 md:p-8">
 
           {loading ? (
-            // Loading screen remains inside the Sidebar layout
             <div className="flex min-h-[60vh] items-center justify-center">
               <div className="text-center">
                 <FiRefreshCw className="mx-auto h-8 w-8 animate-spin text-primary" />
