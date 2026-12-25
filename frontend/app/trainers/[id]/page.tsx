@@ -92,7 +92,7 @@ function TrainerProfileContent() {
         </p>
 
         <Link
-          href="/trainers"
+          href="admin/trainers"
           className="bg-[#F47738] text-white px-5 py-3 rounded-xl"
         >
           Back to Trainers
@@ -131,7 +131,7 @@ function TrainerProfileContent() {
 
         {/* Back navigation */}
         <Link
-          href="/trainers"
+          href="admin/trainers"
           className="inline-flex items-center gap-2 text-[#9CA3AF] hover:text-[#F47738] mb-8 transition"
         >
           <FiArrowLeft />
@@ -179,7 +179,7 @@ function TrainerProfileContent() {
             </div>
 
             <button
-              onClick={() => router.push("/trainers")}
+              onClick={() => router.push("admin/trainers")}
               className="bg-[#F47738] hover:bg-[#e56629] text-white px-5 py-3 rounded-xl font-semibold transition"
             >
               Back to List

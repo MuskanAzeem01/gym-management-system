@@ -3,6 +3,14 @@ const mongoose = require("mongoose");
 
 const trainerSchema = new mongoose.Schema(
     {
+        // Developer A ka User account reference.
+        // Optional rakha hai taake purane B trainers bhi safe rahen.
+        user: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: undefined
+        },
+
         fullName: {
             type: String,
             required: [true, "Trainer name is required"],
@@ -51,7 +59,7 @@ const trainerSchema = new mongoose.Schema(
             enum: ["Active", "Inactive"],
             default: "Active"
         },
-                // Trainer ke available working days
+
         availableDays: {
             type: [String],
             enum: [
@@ -66,7 +74,6 @@ const trainerSchema = new mongoose.Schema(
             default: []
         },
 
-        // Trainer ke daily working hours
         workingHours: {
             startTime: {
                 type: String,
@@ -78,7 +85,6 @@ const trainerSchema = new mongoose.Schema(
             }
         },
 
-        // Trainer ki current availability
         availabilityStatus: {
             type: String,
             enum: ["Available", "Unavailable"],
@@ -88,6 +94,12 @@ const trainerSchema = new mongoose.Schema(
     {
         timestamps: true
     }
+);
+
+// Aik User account ke saath sirf aik Trainer profile link ho.
+trainerSchema.index(
+    { user: 1 },
+    { unique: true, sparse: true }
 );
 
 const Trainer = mongoose.model("Trainer", trainerSchema);

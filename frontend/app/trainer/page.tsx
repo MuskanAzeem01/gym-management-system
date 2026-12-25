@@ -1,956 +1,948 @@
-
+﻿
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import {
-  getAssignedNutritionMembers,
-  getTrainerNutritionPlans,
-  getMemberFoodLogs,
-  createNutritionPlan,
-  updateNutritionPlan,
-  type NutritionMember,
-  type NutritionPlan,
-  type NutritionMeal,
-  type PlannedFood,
-  type DailyTargets,
-  type FoodLog,
-  type ConsumedFood,
-} from "@/lib/nutritionApi";
+  AdminTrainer,
+  CreateTrainerPayload,
+  UpdateTrainerPayload,
+  createTrainer,
+  getAllTrainers,
+  verifyTrainerEmailByAdmin,
+  updateTrainer,
+  deactivateTrainer,
+} from "@/services/adminService";
 
-import {
-  FiActivity,
-  FiUsers,
-  FiPlus,
-  FiEdit2,
-  FiEye,
-  FiX,
-  FiTrash2,
-  FiTarget,
-  FiCalendar,
-  FiClipboard,
-  FiRefreshCw,
-} from "react-icons/fi";
-
-// API response se array safely nikalne ke liye helper
-function getArray<T>(response: unknown, keys: string[] = []): T[] {
-  let current = response as Record<string, unknown> | null;
-
-  if (Array.isArray(response)) return response as T[];
-
-  for (let i = 0; i < 3 && current; i++) {
-    for (const key of keys) {
-      if (Array.isArray(current[key])) {
-        return current[key] as T[];
-      }
-    }
-
-    const next = current.data;
-    if (Array.isArray(next)) return next as T[];
-    current = next as Record<string, unknown> | null;
-  }
-
-  return [];
-}
-
-// API responses se readable error message
-function getErrorMessage(error: unknown): string {
-  const err = error as {
-    response?: { data?: { message?: string } };
-    message?: string;
-  };
-
-  return (
-    err.response?.data?.message ||
-    err.message ||
-    "Something went wrong. Please try again."
-  );
-}
-
-// Default meal structure
-const defaultMeals: NutritionMeal[] = [
-  { type: "Breakfast", time: "", foods: [] },
-  { type: "Lunch", time: "", foods: [] },
-  { type: "Dinner", time: "", foods: [] },
-  { type: "Snacks", time: "", foods: [] },
+const DAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
 ];
 
-const emptyTargets: DailyTargets = {
-  calories: 0,
-  protein: 0,
-  carbs: 0,
-  fats: 0,
+const initialFormData = {
+  name: "",
+  email: "",
+  phone: "",
+  password: "",
+  specialization: "",
+  experience: "",
+  salary: "",
+  joiningDate: "",
+  availableDays: [] as string[],
+  startTime: "09:00",
+  endTime: "17:00",
+  availabilityStatus: "Available" as "Available" | "Unavailable",
+  status: "Active" as "Active" | "Inactive",
 };
 
-export default function NutritionPage() {
-  const [members, setMembers] = useState<NutritionMember[]>([]);
-  const [plans, setPlans] = useState<NutritionPlan[]>([]);
+type TrainerFormData = typeof initialFormData;
+
+export default function TrainersPage() {
+  const [trainers, setTrainers] = useState<AdminTrainer[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [showPlanModal, setShowPlanModal] = useState(false);
-  const [editingPlan, setEditingPlan] = useState<NutritionPlan | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [search, setSearch] = useState("");
 
-  const [selectedMember, setSelectedMember] =
-    useState<NutritionMember | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [editingTrainer, setEditingTrainer] = useState<AdminTrainer | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
-  const [showLogsModal, setShowLogsModal] = useState(false);
-  const [memberLogs, setMemberLogs] = useState<FoodLog[]>([]);
-  const [logsLoading, setLogsLoading] = useState(false);
+  const [deactivatingId, setDeactivatingId] = useState("");
+  const [otpValues, setOtpValues] = useState<Record<string, string>>({});
+  const [verifyingTrainerId, setVerifyingTrainerId] = useState("");
+  const [verificationError, setVerificationError] = useState("");
+  const [verificationSuccess, setVerificationSuccess] = useState("");
 
-  // Nutrition plan form state
-  const [memberId, setMemberId] = useState("");
-  const [dailyTargets, setDailyTargets] =
-    useState<DailyTargets>(emptyTargets);
-  const [meals, setMeals] = useState<NutritionMeal[]>(defaultMeals);
-  const [instructions, setInstructions] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [formData, setFormData] = useState<TrainerFormData>(initialFormData);
 
-  // Members aur plans load karna
-  const fetchData = useCallback(async () => {
-    setError("");
+  const loadTrainers = useCallback(async () => {
+    setLoadError("");
 
     try {
-      const [membersResponse, plansResponse] = await Promise.all([
-        getAssignedNutritionMembers(),
-        getTrainerNutritionPlans(),
-      ]);
-
-      setMembers(
-        getArray<NutritionMember>(membersResponse, ["members", "data"])
+      const response = await getAllTrainers();
+      setTrainers(response.trainers);
+    } catch (error) {
+      setLoadError(
+        error instanceof Error ? error.message : "Unable to load trainers."
       );
-
-      setPlans(
-        getArray<NutritionPlan>(plansResponse, ["plans", "nutritionPlans"])
-      );
-    } catch (err) {
-      setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-  const timer = window.setTimeout(() => {
-    void fetchData();
-  }, 0);
+    const timer = window.setTimeout(() => {
+      void loadTrainers();
+    }, 0);
 
-  return () => {
-    window.clearTimeout(timer);
-  };
-}, [fetchData]);
+    return () => window.clearTimeout(timer);
+  }, [loadTrainers]);
 
-  // Form reset
-  const resetForm = () => {
-    setMemberId("");
-    setDailyTargets(emptyTargets);
-    setMeals(defaultMeals.map((meal) => ({ ...meal, foods: [] })));
-    setInstructions("");
-    setStartDate("");
-    setEndDate("");
-    setEditingPlan(null);
-  };
+  function resetForm() {
+    setFormData(initialFormData);
+    setEditingTrainer(null);
+    setShowForm(false);
+    setFormError("");
+  }
 
-  // New plan modal
-  const openCreateModal = (member?: NutritionMember) => {
-    resetForm();
+  function handleChange(
+    event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+  ) {
+    const { name, value } = event.target;
 
-    if (member) {
-      setMemberId(member._id);
-    }
-
-    setShowPlanModal(true);
-  };
-
-  // Existing plan edit modal
-  const openEditModal = (plan: NutritionPlan) => {
-    const planMember =
-      typeof plan.member === "string" ? plan.member : plan.member._id;
-
-    setEditingPlan(plan);
-    setMemberId(planMember);
-    setDailyTargets({ ...plan.dailyTargets });
-    setMeals(
-      plan.meals?.length
-        ? plan.meals.map((meal) => ({
-            ...meal,
-            foods: meal.foods.map((food) => ({ ...food })),
-          }))
-        : defaultMeals
-    );
-    setInstructions(plan.instructions || "");
-    setStartDate(plan.startDate?.slice(0, 10) || "");
-    setEndDate(plan.endDate?.slice(0, 10) || "");
-    setShowPlanModal(true);
-  };
-
-  // Daily target update
-  const updateTarget = (field: keyof DailyTargets, value: string) => {
-    setDailyTargets((previous) => ({
-      ...previous,
-      [field]: Number(value),
+    setFormData((current) => ({
+      ...current,
+      [name]: value,
     }));
-  };
+  }
 
-  // Meal time update
-  const updateMealTime = (index: number, value: string) => {
-    setMeals((previous) =>
-      previous.map((meal, i) =>
-        i === index ? { ...meal, time: value } : meal
-      )
-    );
-  };
+  function handleDayChange(day: string) {
+    setFormData((current) => ({
+      ...current,
+      availableDays: current.availableDays.includes(day)
+        ? current.availableDays.filter((item) => item !== day)
+        : [...current.availableDays, day],
+    }));
+  }
 
-  // Food item update
-  const updateFood = (
-    mealIndex: number,
-    foodIndex: number,
-    field: keyof PlannedFood,
-    value: string
-  ) => {
-    setMeals((previous) =>
-      previous.map((meal, i) => {
-        if (i !== mealIndex) return meal;
+  function openCreateForm() {
+    setEditingTrainer(null);
+    setFormData(initialFormData);
+    setFormError("");
+    setSuccessMessage("");
+    setShowForm(true);
+  }
 
-        return {
-          ...meal,
-          foods: meal.foods.map((food, j) => {
-            if (j !== foodIndex) return food;
+  function openEditForm(trainer: AdminTrainer) {
+    setEditingTrainer(trainer);
+    setFormError("");
+    setSuccessMessage("");
 
-            return {
-              ...food,
-              [field]: field === "calories" ? Number(value) : value,
-            };
-          }),
-        };
-      })
-    );
-  };
+    setFormData({
+      ...initialFormData,
+      name: trainer.fullName || trainer.name || "",
+      phone: trainer.phone || "",
+      specialization: trainer.specialization || "",
+      experience:
+        trainer.experience !== null && trainer.experience !== undefined
+          ? String(trainer.experience)
+          : "",
+      salary:
+        trainer.salary !== null && trainer.salary !== undefined
+          ? String(trainer.salary)
+          : "",
+      joiningDate: trainer.joiningDate
+        ? trainer.joiningDate.substring(0, 10)
+        : "",
+      availableDays: trainer.availableDays || [],
+      startTime: trainer.workingHours?.startTime || "09:00",
+      endTime: trainer.workingHours?.endTime || "17:00",
+      availabilityStatus: trainer.availabilityStatus || "Available",
+      status: trainer.status || (trainer.isActive ? "Active" : "Inactive"),
+    });
 
-  // Meal mein new food add karna
-  const addFood = (mealIndex: number) => {
-    setMeals((previous) =>
-      previous.map((meal, i) =>
-        i === mealIndex
-          ? {
-              ...meal,
-              foods: [
-                ...meal.foods,
-                { name: "", quantity: "", calories: 0 },
-              ],
-            }
-          : meal
-      )
-    );
-  };
+    setShowForm(true);
+  }
 
-  // Food item remove karna
-  const removeFood = (mealIndex: number, foodIndex: number) => {
-    setMeals((previous) =>
-      previous.map((meal, i) =>
-        i === mealIndex
-          ? {
-              ...meal,
-              foods: meal.foods.filter((_, j) => j !== foodIndex),
-            }
-          : meal
-      )
-    );
-  };
-
-  // Nutrition plan save/update
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  async function handleSubmitTrainer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
-    setSuccess("");
 
-    if (!memberId) {
-      setError("Please select a member.");
+    setFormError("");
+    setSuccessMessage("");
+    setVerificationError("");
+    setVerificationSuccess("");
+
+    const name = formData.name.trim();
+    const phone = formData.phone.trim();
+    const specialization = formData.specialization.trim();
+    const experience = Number(formData.experience);
+    const salary = Number(formData.salary);
+
+    if (
+      !name ||
+      !phone ||
+      !specialization ||
+      formData.experience === "" ||
+      formData.salary === ""
+    ) {
+      setFormError("Please fill in all required fields.");
       return;
     }
 
-    if (new Date(endDate) < new Date(startDate)) {
-      setError("End date cannot be earlier than start date.");
+    if (name.length > 80 || phone.length > 20) {
+      setFormError("Name or phone number is too long.");
       return;
     }
 
-    const cleanedMeals = meals.map((meal) => ({
-      ...meal,
-      foods: meal.foods.filter(
-        (food) => food.name.trim() && food.quantity.trim()
-      ),
-    }));
+    if (
+      !Number.isFinite(experience) ||
+      experience < 0 ||
+      !Number.isFinite(salary) ||
+      salary < 0
+    ) {
+      setFormError("Experience and salary must be valid non-negative numbers.");
+      return;
+    }
 
-    const planData = {
-      member: memberId,
-      dailyTargets,
-      meals: cleanedMeals,
-      instructions,
-      startDate,
-      endDate,
-    };
+    if (formData.startTime >= formData.endTime) {
+      setFormError("Working hours end time must be after start time.");
+      return;
+    }
+
+    setSubmitting(true);
 
     try {
-      setSaving(true);
+      if (editingTrainer) {
+        const trainerId =
+          editingTrainer.userId ||
+          editingTrainer.profileId ||
+          editingTrainer._id;
 
-      if (editingPlan) {
-        await updateNutritionPlan(editingPlan._id, planData);
-        setSuccess("Nutrition plan updated successfully.");
+        const payload: UpdateTrainerPayload = {
+          fullName: name,
+          phone,
+          specialization,
+          experience,
+          salary,
+          joiningDate: formData.joiningDate || undefined,
+          availableDays: formData.availableDays,
+          workingHours: {
+            startTime: formData.startTime,
+            endTime: formData.endTime,
+          },
+          availabilityStatus: formData.availabilityStatus,
+          status: formData.status,
+        };
+
+        const response = await updateTrainer(trainerId, payload);
+
+        setSuccessMessage(response.message || "Trainer updated successfully.");
       } else {
-        await createNutritionPlan(planData);
-        setSuccess("Nutrition plan created successfully.");
+        const email = formData.email.trim().toLowerCase();
+        const password = formData.password;
+
+        if (!email || !password) {
+          setFormError("Email and password are required.");
+          setSubmitting(false);
+          return;
+        }
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          setFormError("Please enter a valid email address.");
+          setSubmitting(false);
+          return;
+        }
+
+        if (email.length > 254) {
+          setFormError("Email address is too long.");
+          setSubmitting(false);
+          return;
+        }
+
+        if (password.length < 8) {
+          setFormError("Password must be at least 8 characters.");
+          setSubmitting(false);
+          return;
+        }
+
+        if (new TextEncoder().encode(password).length > 72) {
+          setFormError("Password is too long.");
+          setSubmitting(false);
+          return;
+        }
+
+        const payload: CreateTrainerPayload = {
+          name,
+          email,
+          phone,
+          password,
+          specialization,
+          experience,
+          salary,
+          joiningDate: formData.joiningDate || undefined,
+          availableDays: formData.availableDays,
+          workingHours: {
+            startTime: formData.startTime,
+            endTime: formData.endTime,
+          },
+          availabilityStatus: formData.availabilityStatus,
+          status: formData.status,
+        };
+
+        const response = await createTrainer(payload);
+        setSuccessMessage(
+          response.message || "Trainer created successfully."
+        );
       }
 
-      setShowPlanModal(false);
       resetForm();
-      await fetchData();
-    } catch (err) {
-      setError(getErrorMessage(err));
+      await loadTrainers();
+    } catch (error) {
+      setFormError(
+        error instanceof Error
+          ? error.message
+          : editingTrainer
+            ? "Unable to update trainer."
+            : "Unable to create trainer."
+      );
     } finally {
-      setSaving(false);
+      setSubmitting(false);
     }
-  };
+  }
 
-  // Member food logs open karna
-  const openMemberLogs = async (member: NutritionMember) => {
-    setSelectedMember(member);
-    setShowLogsModal(true);
-    setLogsLoading(true);
-    setMemberLogs([]);
-    setError("");
+  async function handleDeactivateTrainer(trainer: AdminTrainer) {
+    const displayName = trainer.fullName || trainer.name;
+    const trainerId =
+      trainer.userId || trainer.profileId || trainer._id;
+
+    const confirmed = window.confirm(
+      `Deactivate ${displayName}?\n\nThe trainer record and existing assignments will be retained. This will not permanently delete the trainer.`
+    );
+
+    if (!confirmed) return;
+
+    setDeactivatingId(trainerId);
+    setSuccessMessage("");
+    setVerificationError("");
 
     try {
-      const response = await getMemberFoodLogs(member._id);
+      const response = await deactivateTrainer(trainerId);
 
-      setMemberLogs(
-        getArray<FoodLog>(response, ["logs", "foodLogs"])
+      setSuccessMessage(
+        response.message || `${displayName} has been deactivated.`
       );
-    } catch (err) {
-      setError(getErrorMessage(err));
+
+      await loadTrainers();
+    } catch (error) {
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : "Unable to deactivate trainer."
+      );
     } finally {
-      setLogsLoading(false);
+      setDeactivatingId("");
     }
-  };
+  }
 
-  const getMemberName = (member: NutritionMember | string) => {
-    return typeof member === "string" ? "Member" : member.name;
-  };
+  async function handleVerifyTrainer(userId: string) {
+    setVerificationError("");
+    setVerificationSuccess("");
 
-  const activePlans = plans.filter((plan) => plan.status === "Active").length;
+    const otp = otpValues[userId]?.trim() || "";
 
-  const formatDate = (date: string) => {
-    if (!date) return "—";
+    if (!/^\d{6}$/.test(otp)) {
+      setVerificationError("Please enter a valid 6-digit OTP.");
+      return;
+    }
 
-    return new Date(date).toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  };
+    setVerifyingTrainerId(userId);
+
+    try {
+      const response = await verifyTrainerEmailByAdmin(userId, otp);
+
+      setOtpValues((current) => ({
+        ...current,
+        [userId]: "",
+      }));
+
+      setVerificationSuccess(response.message);
+      await loadTrainers();
+    } catch (error) {
+      setVerificationError(
+        error instanceof Error
+          ? error.message
+          : "Unable to verify trainer email."
+      );
+    } finally {
+      setVerifyingTrainerId("");
+    }
+  }
+
+  const filteredTrainers = trainers.filter((trainer) => {
+    const query = search.toLowerCase();
+
+    return (
+      (trainer.fullName || trainer.name).toLowerCase().includes(query) ||
+      trainer.email.toLowerCase().includes(query) ||
+      (trainer.specialization || "").toLowerCase().includes(query)
+    );
+  });
 
   return (
-    <div className="min-h-screen bg-[#15191F] text-[#F4F5F7]">
-
-
-      <main className="min-h-screen px-4 py-6 sm:px-6  lg:px-8">
-        <div className="mx-auto max-w-7xl">
-
-          {/* Page heading */}
-          <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div>
-              <p className="mb-2 text-sm font-medium text-[#F47738]">
-                GYM MANAGEMENT
-              </p>
-              <h1 className="text-3xl font-bold">Trainer Dashboard</h1>
-              <p className="mt-2 text-sm text-[#9CA3AF]">
-                Create nutrition plans and monitor your assigned members.
-              </p>
-            </div>
-
-            <div className="flex gap-3">
-              <button
-                onClick={() => void fetchData()}
-                className="flex items-center justify-center gap-2 rounded-xl border border-[#363D47] bg-[#252B33] px-4 py-3 text-sm font-medium hover:bg-[#303741]"
-              >
-                <FiRefreshCw />
-                Refresh
-              </button>
-
-              <button
-                onClick={() => openCreateModal()}
-                disabled={members.length === 0}
-                className="flex items-center justify-center gap-2 rounded-xl bg-[#F47738] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#e5682c] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <FiPlus />
-                Create Plan
-              </button>
-            </div>
-          </div>
-
-          {/* Error and success messages */}
-          {error && (
-            <div className="mb-5 flex items-center justify-between rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
-              <span>{error}</span>
-              <button onClick={() => setError("")}>
-                <FiX />
-              </button>
-            </div>
-          )}
-
-          {success && (
-            <div className="mb-5 flex items-center justify-between rounded-xl border border-green-500/30 bg-green-500/10 p-4 text-sm text-green-300">
-              <span>{success}</span>
-              <button onClick={() => setSuccess("")}>
-                <FiX />
-              </button>
-            </div>
-          )}
-
-          {/* Statistics */}
-          <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-[#363D47] bg-[#252B33] p-5">
-              <div className="mb-4 flex items-center justify-between">
-                <p className="text-sm text-[#9CA3AF]">Assigned Members</p>
-                <FiUsers className="text-xl text-[#F47738]" />
-              </div>
-              <h2 className="text-3xl font-bold">{members.length}</h2>
-            </div>
-
-            <div className="rounded-2xl border border-[#363D47] bg-[#252B33] p-5">
-              <div className="mb-4 flex items-center justify-between">
-                <p className="text-sm text-[#9CA3AF]">Total Plans</p>
-                <FiClipboard className="text-xl text-[#F47738]" />
-              </div>
-              <h2 className="text-3xl font-bold">{plans.length}</h2>
-            </div>
-
-            <div className="rounded-2xl border border-[#363D47] bg-[#252B33] p-5">
-              <div className="mb-4 flex items-center justify-between">
-                <p className="text-sm text-[#9CA3AF]">Active Plans</p>
-                <FiActivity className="text-xl text-[#22C58B]" />
-              </div>
-              <h2 className="text-3xl font-bold">{activePlans}</h2>
-            </div>
-          </div>
-
-          {/* Assigned members */}
-          <section className="mb-8">
-            <div className="mb-5">
-              <h2 className="text-xl font-bold">Assigned Members</h2>
-              <p className="mt-1 text-sm text-[#9CA3AF]">
-                Only members assigned to you can receive nutrition plans.
-              </p>
-            </div>
-
-            {loading ? (
-              <div className="rounded-2xl border border-[#363D47] bg-[#252B33] p-10 text-center text-[#9CA3AF]">
-                Loading members...
-              </div>
-            ) : members.length === 0 ? (
-              <div className="rounded-2xl border border-[#363D47] bg-[#252B33] p-10 text-center">
-                <FiUsers className="mx-auto mb-3 text-3xl text-[#9CA3AF]" />
-                <h3 className="font-semibold">No assigned members</h3>
-                <p className="mt-2 text-sm text-[#9CA3AF]">
-                  Members assigned to you will appear here.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {members.map((member) => (
-                  <div
-                    key={member._id}
-                    className="rounded-2xl border border-[#363D47] bg-[#252B33] p-5"
-                  >
-                    <div className="mb-4 flex items-center gap-3">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#F47738]/15 text-lg font-bold text-[#F47738]">
-                        {member.name?.charAt(0)?.toUpperCase() || "M"}
-                      </div>
-
-                      <div className="min-w-0">
-                        <h3 className="truncate font-semibold">
-                          {member.name}
-                        </h3>
-                        <p className="truncate text-xs text-[#9CA3AF]">
-                          {member.email}
-                        </p>
-                      </div>
-                    </div>
-
-                    <p className="mb-4 text-sm text-[#9CA3AF]">
-                      {member.phone || "No phone number"}
-                    </p>
-
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        onClick={() => openCreateModal(member)}
-                        className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#F47738] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[#e5682c]"
-                      >
-                        <FiPlus />
-                        Create Plan
-                      </button>
-
-                      <button
-                        onClick={() => void openMemberLogs(member)}
-                        className="flex items-center justify-center gap-2 rounded-lg border border-[#363D47] px-3 py-2.5 text-sm hover:bg-[#303741]"
-                      >
-                        <FiEye />
-                        Logs
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Nutrition plans table */}
-          <section>
-            <div className="mb-5">
-              <h2 className="text-xl font-bold">Nutrition Plans</h2>
-              <p className="mt-1 text-sm text-[#9CA3AF]">
-                View and update nutrition plans created for your members.
-              </p>
-            </div>
-
-            <div className="overflow-hidden rounded-2xl border border-[#363D47] bg-[#252B33]">
-              {loading ? (
-                <p className="p-8 text-center text-[#9CA3AF]">
-                  Loading plans...
-                </p>
-              ) : plans.length === 0 ? (
-                <div className="p-10 text-center">
-                  <FiTarget className="mx-auto mb-3 text-3xl text-[#9CA3AF]" />
-                  <h3 className="font-semibold">No nutrition plans yet</h3>
-                  <p className="mt-2 text-sm text-[#9CA3AF]">
-                    Create a plan for one of your assigned members.
-                  </p>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-187.5 text-left text-sm">
-                    <thead className="border-b border-[#363D47] bg-[#1D232B] text-[#9CA3AF]">
-                      <tr>
-                        <th className="px-5 py-4 font-medium">Member</th>
-                        <th className="px-5 py-4 font-medium">Daily Calories</th>
-                        <th className="px-5 py-4 font-medium">Start Date</th>
-                        <th className="px-5 py-4 font-medium">End Date</th>
-                        <th className="px-5 py-4 font-medium">Status</th>
-                        <th className="px-5 py-4 text-right font-medium">Action</th>
-                      </tr>
-                    </thead>
-
-                    <tbody>
-                      {plans.map((plan) => (
-                        <tr
-                          key={plan._id}
-                          className="border-b border-[#363D47] last:border-0"
-                        >
-                          <td className="px-5 py-4 font-medium">
-                            {getMemberName(plan.member)}
-                          </td>
-
-                          <td className="px-5 py-4">
-                            {plan.dailyTargets?.calories ?? 0} kcal
-                          </td>
-
-                          <td className="px-5 py-4 text-[#9CA3AF]">
-                            {formatDate(plan.startDate)}
-                          </td>
-
-                          <td className="px-5 py-4 text-[#9CA3AF]">
-                            {formatDate(plan.endDate)}
-                          </td>
-
-                          <td className="px-5 py-4">
-                            <span
-                              className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                                plan.status === "Active"
-                                  ? "bg-green-500/15 text-[#22C58B]"
-                                  : plan.status === "Completed"
-                                    ? "bg-blue-500/15 text-blue-300"
-                                    : "bg-red-500/15 text-red-300"
-                              }`}
-                            >
-                              {plan.status}
-                            </span>
-                          </td>
-
-                          <td className="px-5 py-4">
-                            <div className="flex justify-end">
-                              <button
-                                onClick={() => openEditModal(plan)}
-                                className="flex items-center gap-2 rounded-lg border border-[#363D47] px-3 py-2 text-xs hover:border-[#F47738] hover:text-[#F47738]"
-                              >
-                                <FiEdit2 />
-                                Edit
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </section>
+    <div className="space-y-8">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-wider text-primary">
+            Management
+          </p>
+          <h1 className="mt-2 text-3xl font-bold text-foreground">
+            Trainers
+          </h1>
+          <p className="mt-2 text-sm text-muted">
+            Manage trainer accounts, profiles, availability and verification.
+          </p>
         </div>
-      </main>
 
-      {/* Create / Edit Nutrition Plan Modal */}
-      {showPlanModal && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 py-8">
-          <div className="my-auto w-full max-w-3xl rounded-2xl border border-[#363D47] bg-[#252B33] shadow-2xl">
-            <div className="sticky top-0 flex items-center justify-between rounded-t-2xl border-b border-[#363D47] bg-[#252B33] px-6 py-5">
-              <div>
-                <h2 className="text-xl font-bold">
-                  {editingPlan ? "Edit Nutrition Plan" : "Create Nutrition Plan"}
-                </h2>
-                <p className="mt-1 text-xs text-[#9CA3AF]">
-                  Enter the targets and meal details provided for this member.
-                </p>
-              </div>
+        <button
+          type="button"
+          onClick={openCreateForm}
+          className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white transition hover:opacity-90"
+        >
+          + Add Trainer
+        </button>
+      </div>
 
-              <button
-                onClick={() => {
-                  setShowPlanModal(false);
-                  resetForm();
-                }}
-                className="rounded-lg p-2 text-[#9CA3AF] hover:bg-[#363D47] hover:text-white"
-              >
-                <FiX size={20} />
-              </button>
-            </div>
+      {successMessage && (
+        <div className="rounded-xl border border-success/20 bg-success/10 p-4 text-sm text-success">
+          {successMessage}
+        </div>
+      )}
 
-            <form onSubmit={handleSubmit} className="space-y-6 p-6">
-              {/* Member selection */}
-              <div>
-                <label className="mb-2 block text-sm font-medium">
-                  Select Member
-                </label>
+      {showForm && (
+        <div className="rounded-2xl border border-border bg-surface p-6">
+          <div className="mb-6 flex items-center justify-between">
+            <h2 className="text-xl font-bold text-foreground">
+              {editingTrainer ? "Edit Trainer Profile" : "Create Trainer Account & Profile"}
+            </h2>
 
-                <select
-                  value={memberId}
-                  onChange={(event) => setMemberId(event.target.value)}
-                  required
-                  disabled={!!editingPlan}
-                  className="w-full rounded-xl border border-[#363D47] bg-[#1D232B] px-4 py-3 text-sm outline-none focus:border-[#F47738] disabled:opacity-60"
-                >
-                  <option value="">Choose assigned member</option>
-                  {members.map((member) => (
-                    <option key={member._id} value={member._id}>
-                      {member.name} — {member.email}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={resetForm}
+              className="text-sm text-muted hover:text-foreground"
+            >
+              Close
+            </button>
+          </div>
 
-              {/* Daily targets */}
-              <div>
-                <h3 className="mb-3 font-semibold">Daily Nutrition Targets</h3>
+          <form onSubmit={handleSubmitTrainer} className="space-y-6">
+            <div>
+              <h3 className="mb-4 text-sm font-bold uppercase tracking-wide text-primary">
+                {editingTrainer ? "Trainer Details" : "Account Details"}
+              </h3>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {(
-                    [
-                      ["calories", "Calories (kcal)"],
-                      ["protein", "Protein (g)"],
-                      ["carbs", "Carbs (g)"],
-                      ["fats", "Fats (g)"],
-                    ] as [keyof DailyTargets, string][]
-                  ).map(([field, label]) => (
-                    <div key={field}>
-                      <label className="mb-2 block text-xs text-[#9CA3AF]">
-                        {label}
+              <div className="grid gap-5 md:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-foreground">
+                    Full Name *
+                  </label>
+                  <input
+                    name="name"
+                    type="text"
+                    value={formData.name}
+                    onChange={handleChange}
+                    disabled={submitting}
+                    required
+                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
+                    placeholder="Enter full name"
+                  />
+                </div>
+
+                {!editingTrainer && (
+                  <>
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold text-foreground">
+                        Email Address *
                       </label>
-
                       <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        value={dailyTargets[field]}
-                        onChange={(event) =>
-                          updateTarget(field, event.target.value)
-                        }
+                        name="email"
+                        type="email"
+                        value={formData.email}
+                        onChange={handleChange}
+                        disabled={submitting}
                         required
-                        className="w-full rounded-xl border border-[#363D47] bg-[#1D232B] px-4 py-3 text-sm outline-none focus:border-[#F47738]"
+                        className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
+                        placeholder="Enter email address"
                       />
                     </div>
-                  ))}
-                </div>
-              </div>
 
-              {/* Plan dates */}
-              <div>
-                <h3 className="mb-3 font-semibold">Plan Duration</h3>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-2 block text-xs text-[#9CA3AF]">
-                      Start Date
-                    </label>
-                    <input
-                      type="date"
-                      value={startDate}
-                      onChange={(event) => setStartDate(event.target.value)}
-                      required
-                      className="w-full rounded-xl border border-[#363D47] bg-[#1D232B] px-4 py-3 text-sm outline-none focus:border-[#F47738]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-xs text-[#9CA3AF]">
-                      End Date
-                    </label>
-                    <input
-                      type="date"
-                      value={endDate}
-                      min={startDate || undefined}
-                      onChange={(event) => setEndDate(event.target.value)}
-                      required
-                      className="w-full rounded-xl border border-[#363D47] bg-[#1D232B] px-4 py-3 text-sm outline-none focus:border-[#F47738]"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Meals */}
-              <div>
-                <h3 className="mb-3 font-semibold">Meal Plan</h3>
-
-                <div className="space-y-4">
-                  {meals.map((meal, mealIndex) => (
-                    <div
-                      key={meal.type}
-                      className="rounded-xl border border-[#363D47] bg-[#1D232B] p-4"
-                    >
-                      <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                        <h4 className="font-semibold text-[#F47738]">
-                          {meal.type}
-                        </h4>
-
-                        <input
-                          type="time"
-                          value={meal.time || ""}
-                          onChange={(event) =>
-                            updateMealTime(mealIndex, event.target.value)
-                          }
-                          className="rounded-lg border border-[#363D47] bg-[#252B33] px-3 py-2 text-sm outline-none focus:border-[#F47738]"
-                        />
-                      </div>
-
-                      {meal.foods.map((food, foodIndex) => (
-                        <div
-                          key={food._id || `${meal.type}-${foodIndex}`}
-                          className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_110px_40px]"
-                        >
-                          <input
-                            type="text"
-                            placeholder="Food name"
-                            value={food.name}
-                            onChange={(event) =>
-                              updateFood(
-                                mealIndex,
-                                foodIndex,
-                                "name",
-                                event.target.value
-                              )
-                            }
-                            className="min-w-0 rounded-lg border border-[#363D47] bg-[#252B33] px-3 py-2.5 text-sm outline-none focus:border-[#F47738]"
-                          />
-
-                          <input
-                            type="text"
-                            placeholder="Quantity"
-                            value={food.quantity}
-                            onChange={(event) =>
-                              updateFood(
-                                mealIndex,
-                                foodIndex,
-                                "quantity",
-                                event.target.value
-                              )
-                            }
-                            className="min-w-0 rounded-lg border border-[#363D47] bg-[#252B33] px-3 py-2.5 text-sm outline-none focus:border-[#F47738]"
-                          />
-
-                          <input
-                            type="number"
-                            min="0"
-                            placeholder="Calories"
-                            value={food.calories}
-                            onChange={(event) =>
-                              updateFood(
-                                mealIndex,
-                                foodIndex,
-                                "calories",
-                                event.target.value
-                              )
-                            }
-                            className="min-w-0 rounded-lg border border-[#363D47] bg-[#252B33] px-3 py-2.5 text-sm outline-none focus:border-[#F47738]"
-                          />
-
-                          <button
-                            type="button"
-                            onClick={() => removeFood(mealIndex, foodIndex)}
-                            className="flex items-center justify-center rounded-lg text-red-400 hover:bg-red-500/10"
-                            title="Remove food"
-                          >
-                            <FiTrash2 />
-                          </button>
-                        </div>
-                      ))}
-
-                      <button
-                        type="button"
-                        onClick={() => addFood(mealIndex)}
-                        className="mt-2 flex items-center gap-2 text-xs font-semibold text-[#F47738] hover:text-[#ff9868]"
-                      >
-                        <FiPlus />
-                        Add Food Item
-                      </button>
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold text-foreground">
+                        Password *
+                      </label>
+                      <input
+                        name="password"
+                        type="password"
+                        value={formData.password}
+                        onChange={handleChange}
+                        disabled={submitting}
+                        required
+                        minLength={8}
+                        className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
+                        placeholder="At least 8 characters"
+                      />
                     </div>
-                  ))}
+                  </>
+                )}
+
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-foreground">
+                    Phone Number *
+                  </label>
+                  <input
+                    name="phone"
+                    type="tel"
+                    value={formData.phone}
+                    onChange={handleChange}
+                    disabled={submitting}
+                    required
+                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
+                    placeholder="Enter phone number"
+                  />
                 </div>
               </div>
 
-              {/* Instructions */}
-              <div>
-                <label className="mb-2 block text-sm font-medium">
-                  Trainer Instructions
-                </label>
-
-                <textarea
-                  rows={4}
-                  value={instructions}
-                  onChange={(event) => setInstructions(event.target.value)}
-                  placeholder="Enter instructions for the member..."
-                  className="w-full resize-y rounded-xl border border-[#363D47] bg-[#1D232B] px-4 py-3 text-sm outline-none focus:border-[#F47738]"
-                />
-              </div>
-
-              {error && (
-                <p className="rounded-lg bg-red-500/10 p-3 text-sm text-red-300">
-                  {error}
+              {editingTrainer && (
+                <p className="mt-3 text-xs text-muted">
+                  Email and password are not editable from this profile form.
                 </p>
               )}
+            </div>
 
-              <div className="flex flex-col-reverse gap-3 border-t border-[#363D47] pt-5 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowPlanModal(false);
-                    resetForm();
-                  }}
-                  className="rounded-xl border border-[#363D47] px-5 py-3 text-sm font-semibold hover:bg-[#303741]"
-                >
-                  Cancel
-                </button>
+            <div className="border-t border-border pt-6">
+              <h3 className="mb-4 text-sm font-bold uppercase tracking-wide text-primary">
+                Trainer Profile
+              </h3>
 
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-xl bg-[#F47738] px-6 py-3 text-sm font-semibold text-white hover:bg-[#e5682c] disabled:opacity-60"
-                >
-                  {saving
-                    ? "Saving..."
-                    : editingPlan
-                      ? "Update Plan"
-                      : "Create Plan"}
-                </button>
+              <div className="grid gap-5 md:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-foreground">
+                    Specialization *
+                  </label>
+                  <input
+                    name="specialization"
+                    value={formData.specialization}
+                    onChange={handleChange}
+                    required
+                    disabled={submitting}
+                    placeholder="e.g. Fitness Training"
+                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-foreground">
+                    Experience (Years) *
+                  </label>
+                  <input
+                    name="experience"
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={formData.experience}
+                    onChange={handleChange}
+                    required
+                    disabled={submitting}
+                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
+                    placeholder="e.g. 3"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-foreground">
+                    Salary *
+                  </label>
+                  <input
+                    name="salary"
+                    type="number"
+                    min="0"
+                    value={formData.salary}
+                    onChange={handleChange}
+                    required
+                    disabled={submitting}
+                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
+                    placeholder="Enter salary"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-foreground">
+                    Joining Date
+                  </label>
+                  <input
+                    name="joiningDate"
+                    type="date"
+                    value={formData.joiningDate}
+                    onChange={handleChange}
+                    disabled={submitting}
+                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-foreground">
+                    Availability
+                  </label>
+                  <select
+                    name="availabilityStatus"
+                    value={formData.availabilityStatus}
+                    onChange={handleChange}
+                    disabled={submitting}
+                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
+                  >
+                    <option value="Available">Available</option>
+                    <option value="Unavailable">Unavailable</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-foreground">
+                    Profile Status
+                  </label>
+                  <select
+                    name="status"
+                    value={formData.status}
+                    onChange={handleChange}
+                    disabled={submitting}
+                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-foreground">
+                    Working Hours - Start
+                  </label>
+                  <input
+                    name="startTime"
+                    type="time"
+                    value={formData.startTime}
+                    onChange={handleChange}
+                    disabled={submitting}
+                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-foreground">
+                    Working Hours - End
+                  </label>
+                  <input
+                    name="endTime"
+                    type="time"
+                    value={formData.endTime}
+                    onChange={handleChange}
+                    disabled={submitting}
+                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
+                  />
+                </div>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
 
-      {/* Member food logs modal */}
-      {showLogsModal && selectedMember && (
-        <div className="fixed inset-0 z-60 flex items-start justify-center overflow-y-auto bg-black/70 p-4 py-8">
-          <div className="my-auto w-full max-w-3xl rounded-2xl border border-[#363D47] bg-[#252B33]">
-            <div className="flex items-center justify-between border-b border-[#363D47] px-6 py-5">
-              <div>
-                <h2 className="text-xl font-bold">Food Logs</h2>
-                <p className="mt-1 text-sm text-[#9CA3AF]">
-                  {selectedMember.name}
+              <div className="mt-5">
+                <p className="mb-3 text-sm font-semibold text-foreground">
+                  Available Days
                 </p>
+
+                <div className="flex flex-wrap gap-3">
+                  {DAYS.map((day) => (
+                    <label
+                      key={day}
+                      className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-foreground"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={formData.availableDays.includes(day)}
+                        onChange={() => handleDayChange(day)}
+                        disabled={submitting}
+                        className="accent-primary"
+                      />
+                      {day}
+                    </label>
+                  ))}
+                </div>
               </div>
+            </div>
+
+            {formError && (
+              <p className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
+                {formError}
+              </p>
+            )}
+
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="submit"
+                disabled={submitting}
+                className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white disabled:opacity-50"
+              >
+                {submitting
+                  ? editingTrainer
+                    ? "Updating..."
+                    : "Creating..."
+                  : editingTrainer
+                    ? "Save Changes"
+                    : "Create Trainer"}
+              </button>
 
               <button
-                onClick={() => setShowLogsModal(false)}
-                className="rounded-lg p-2 text-[#9CA3AF] hover:bg-[#363D47] hover:text-white"
+                type="button"
+                disabled={submitting}
+                onClick={resetForm}
+                className="rounded-xl border border-border px-6 py-3 text-sm font-semibold text-foreground"
               >
-                <FiX size={20} />
+                Cancel
               </button>
             </div>
-
-            <div className="max-h-[65vh] space-y-4 overflow-y-auto p-6">
-              {logsLoading ? (
-                <p className="py-8 text-center text-[#9CA3AF]">
-                  Loading food logs...
-                </p>
-              ) : memberLogs.length === 0 ? (
-                <div className="py-10 text-center">
-                  <FiCalendar className="mx-auto mb-3 text-3xl text-[#9CA3AF]" />
-                  <p className="font-semibold">No food logs found</p>
-                  <p className="mt-2 text-sm text-[#9CA3AF]">
-                    This member has not submitted any food logs yet.
-                  </p>
-                </div>
-              ) : (
-                memberLogs.map((log) => {
-                  const totalCalories = (log.meals || []).reduce(
-                    (total, food) => total + (food.calories || 0),
-                    0
-                  );
-
-                  return (
-                    <div
-                      key={log._id}
-                      className="rounded-xl border border-[#363D47] bg-[#1D232B] p-4"
-                    >
-                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="font-semibold">
-                          {formatDate(log.logDate)}
-                        </h3>
-                        <span className="rounded-full bg-[#F47738]/15 px-3 py-1 text-xs font-semibold text-[#F47738]">
-                          {totalCalories} kcal
-                        </span>
-                      </div>
-
-                      <div className="space-y-2">
-                        {(log.meals || []).map((food: ConsumedFood, index) => (
-                          <div
-                            key={food._id || index}
-                            className="flex flex-wrap justify-between gap-2 text-sm"
-                          >
-                            <span>
-                              {food.name}{" "}
-                              <span className="text-[#9CA3AF]">
-                                ({food.quantity})
-                              </span>
-                            </span>
-                            <span className="text-[#9CA3AF]">
-                              {food.calories || 0} kcal
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-
-                      {log.notes && (
-                        <div className="mt-3 border-t border-[#363D47] pt-3">
-                          <p className="text-xs text-[#9CA3AF]">Member Notes</p>
-                          <p className="mt-1 text-sm">{log.notes}</p>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
+          </form>
         </div>
       )}
+
+      <div className="rounded-2xl border border-border bg-surface p-5">
+        <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-lg font-bold text-foreground">
+              Trainer Directory
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              {trainers.length} trainer record(s)
+            </p>
+          </div>
+
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search trainers..."
+            className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary sm:max-w-xs"
+          />
+        </div>
+
+        {verificationSuccess && (
+          <div className="mb-4 rounded-xl border border-success/20 bg-success/10 p-4 text-sm text-success">
+            {verificationSuccess}
+          </div>
+        )}
+
+        {verificationError && (
+          <div className="mb-4 rounded-xl border border-danger/20 bg-danger/10 p-4 text-sm text-danger">
+            {verificationError}
+          </div>
+        )}
+
+        {loading ? (
+          <p className="py-10 text-center text-sm text-muted">
+            Loading trainers...
+          </p>
+        ) : loadError ? (
+          <div className="py-8 text-center">
+            <p className="text-sm text-danger">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                void loadTrainers();
+              }}
+              className="mt-3 text-sm font-semibold text-primary"
+            >
+              Try Again
+            </button>
+          </div>
+        ) : filteredTrainers.length === 0 ? (
+          <p className="py-10 text-center text-sm text-muted">
+            No trainers found.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1250px] text-left">
+              <thead>
+                <tr className="border-b border-border text-xs uppercase tracking-wider text-muted">
+                  <th className="px-4 py-3">Trainer</th>
+                  <th className="px-4 py-3">Specialization</th>
+                  <th className="px-4 py-3">Experience</th>
+                  <th className="px-4 py-3">Salary</th>
+                  <th className="px-4 py-3">Availability</th>
+                  <th className="px-4 py-3">Verification</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Joined</th>
+                  <th className="px-4 py-3">Actions</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {filteredTrainers.map((trainer) => {
+                  const displayName = trainer.fullName || trainer.name;
+                  const canVerify =
+                    trainer.accountExists && !trainer.isEmailVerified;
+                  const rowStatus =
+                    trainer.status || (trainer.isActive ? "Active" : "Inactive");
+                  const trainerId =
+                    trainer.userId || trainer.profileId || trainer._id;
+
+                  return (
+                    <tr
+                      key={`${trainer.userId || "profile"}-${trainer.profileId || trainer._id}`}
+                      className="border-b border-border/60 last:border-0"
+                    >
+                      <td className="px-4 py-4">
+                        <p className="font-semibold text-foreground">
+                          {displayName}
+                        </p>
+                        <p className="mt-1 text-xs text-muted">
+                          {trainer.email}
+                        </p>
+                        <p className="mt-1 text-xs text-muted">
+                          {trainer.phone || "No phone"}
+                        </p>
+
+                        {!trainer.accountExists && (
+                          <p className="mt-2 text-xs text-warning">
+                            Profile only — account not linked
+                          </p>
+                        )}
+
+                        {trainer.accountExists && !trainer.profileExists && (
+                          <p className="mt-2 text-xs text-warning">
+                            Account exists — profile missing
+                          </p>
+                        )}
+
+                        {canVerify && trainer.userId && (
+                          <div className="mt-3 space-y-2">
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              autoComplete="one-time-code"
+                              maxLength={6}
+                              value={otpValues[trainer.userId] || ""}
+                              onChange={(event) => {
+                                const value = event.target.value.replace(/\D/g, "");
+
+                                setOtpValues((current) => ({
+                                  ...current,
+                                  [trainer.userId as string]: value,
+                                }));
+
+                                setVerificationError("");
+                                setVerificationSuccess("");
+                              }}
+                              placeholder="Enter 6-digit OTP"
+                              disabled={verifyingTrainerId === trainer.userId}
+                              className="w-full max-w-[220px] rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
+                            />
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleVerifyTrainer(trainer.userId as string)
+                              }
+                              disabled={verifyingTrainerId === trainer.userId}
+                              className="block rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+                            >
+                              {verifyingTrainerId === trainer.userId
+                                ? "Verifying..."
+                                : "Verify Email"}
+                            </button>
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-4 text-sm text-foreground">
+                        {trainer.specialization || "—"}
+                      </td>
+
+                      <td className="px-4 py-4 text-sm text-foreground">
+                        {trainer.experience ?? "—"}
+                        {trainer.experience !== null &&
+                        trainer.experience !== undefined
+                          ? " years"
+                          : ""}
+                      </td>
+
+                      <td className="px-4 py-4 text-sm text-foreground">
+                        {trainer.salary !== null &&
+                        trainer.salary !== undefined
+                          ? trainer.salary.toLocaleString()
+                          : "—"}
+                      </td>
+
+                      <td className="px-4 py-4 text-sm text-foreground">
+                        {trainer.availabilityStatus || "—"}
+                      </td>
+
+                      <td className="px-4 py-4">
+                        {!trainer.accountExists ? (
+                          <span className="rounded-full bg-warning/10 px-3 py-1 text-xs font-semibold text-warning">
+                            No Account
+                          </span>
+                        ) : (
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                              trainer.isEmailVerified
+                                ? "bg-success/10 text-success"
+                                : "bg-warning/10 text-warning"
+                            }`}
+                          >
+                            {trainer.isEmailVerified ? "Verified" : "Pending"}
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                            rowStatus === "Active"
+                              ? "bg-success/10 text-success"
+                              : "bg-danger/10 text-danger"
+                          }`}
+                        >
+                          {rowStatus}
+                        </span>
+                      </td>
+
+                      <td className="px-4 py-4 text-sm text-muted">
+                        {trainer.joiningDate
+                          ? new Date(trainer.joiningDate).toLocaleDateString()
+                          : new Date(trainer.createdAt).toLocaleDateString()}
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <div className="flex flex-col gap-2">
+                          {trainer.profileExists && (
+                            <button
+                              type="button"
+                              onClick={() => openEditForm(trainer)}
+                              className="rounded-lg border border-primary/30 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary/10"
+                            >
+                              Edit
+                            </button>
+                          )}
+
+                          {rowStatus === "Active" && (
+                            <button
+                              type="button"
+                              onClick={() => void handleDeactivateTrainer(trainer)}
+                              disabled={deactivatingId === trainerId}
+                              className="rounded-lg border border-danger/30 px-3 py-2 text-xs font-semibold text-danger transition hover:bg-danger/10 disabled:opacity-50"
+                            >
+                              {deactivatingId === trainerId
+                                ? "Deactivating..."
+                                : "Deactivate"}
+                            </button>
+                          )}
+
+                          {rowStatus === "Inactive" && (
+                            <span className="text-xs text-muted">
+                              Inactive
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
