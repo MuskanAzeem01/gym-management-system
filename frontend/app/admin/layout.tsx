@@ -28,6 +28,12 @@ const navigation = [
     description: "Manage gym trainers",
     icon: "♟",
   },
+    {
+    label: "Trainer Assignments",
+    href: "/admin/trainer-assignments",
+    description: "Assign members to trainers",
+    icon: "♙",
+  },
   {
     label: "Memberships",
     href: "/admin/memberships",
