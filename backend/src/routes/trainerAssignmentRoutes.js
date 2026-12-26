@@ -1,32 +1,36 @@
+
 const express = require("express");
 const router = express.Router();
 
 const {
-    createAssignment,
     getAllAssignments,
-    getTrainerAssignments,
-    updateAssignment,
-    deleteAssignment
+    getAllTrainers,
+    getTrainerMembers,
+    assignMemberToTrainer,
+    unassignMemberFromTrainer,
 } = require("../controllers/trainerAssignmentController");
 
 const { protect, authorize } = require("../middleware/authMiddleware");
 
-// All assignment routes require admin authentication
+// Admin authentication
 router.use(protect, authorize("admin"));
 
-// Assign member to trainer
-router.post("/", createAssignment);
+// Get all active trainers
+router.get("/trainers", getAllTrainers);
 
 // Get all assignments
 router.get("/", getAllAssignments);
 
-// Get assignments of a specific trainer
-router.get("/trainer/:trainerId", getTrainerAssignments);
+// Get members assigned to a trainer
+router.get("/trainer/:trainerId/members", getTrainerMembers);
 
-// Update assignment status
-router.patch("/:id", updateAssignment);
+// Assign member to trainer
+router.post("/trainer/:trainerId/members", assignMemberToTrainer);
 
-// Delete assignment
-router.delete("/:id", deleteAssignment);
+// Unassign member from trainer
+router.delete(
+    "/trainer/:trainerId/members/:memberId",
+    unassignMemberFromTrainer
+);
 
 module.exports = router;
