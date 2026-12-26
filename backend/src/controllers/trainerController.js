@@ -1,7 +1,7 @@
 
 const mongoose = require("mongoose");
 const trainerService = require("../services/trainerService");
-
+const User = require("../models/user");
 // Create Trainer
 const createTrainer = async (req, res) => {
     try {
@@ -18,6 +18,87 @@ const createTrainer = async (req, res) => {
             message: error.code === 11000
                 ? "Email already exists"
                 : error.message
+        });
+    }
+};
+// ADMIN ONLY: Verify or reject trainer
+const verifyTrainer = async (req, res) => {
+    try {
+        const { isVerified } = req.body;
+
+        if (typeof isVerified !== "boolean") {
+            return res.status(400).json({
+                success: false,
+                message: "Valid verification status is required"
+            });
+        }
+
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid trainer ID"
+            });
+        }
+
+        const trainer = await Trainer.findById(req.params.id);
+
+        if (!trainer) {
+            return res.status(404).json({
+                success: false,
+                message: "Trainer not found"
+            });
+        }
+
+        // Trainer ka actual User account verify karo
+        const user = await User.findOne({
+            email: trainer.email.toLowerCase(),
+            role: "trainer"
+        }).select("isEmailVerified isActive");
+
+        if (isVerified) {
+            if (!user) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Trainer user account not found"
+                });
+            }
+
+            if (!user.isEmailVerified) {
+                return res.status(403).json({
+                    success: false,
+                    message: "Trainer must verify email before admin approval"
+                });
+            }
+
+            if (!user.isActive) {
+                return res.status(403).json({
+                    success: false,
+                    message: "Inactive trainer cannot be approved"
+                });
+            }
+        }
+
+        trainer.isVerified = isVerified;
+        await trainer.save();
+
+        return res.status(200).json({
+            success: true,
+            message: isVerified
+                ? "Trainer verified successfully"
+                : "Trainer verification revoked successfully",
+            data: {
+                id: trainer._id,
+                fullName: trainer.fullName,
+                isVerified: trainer.isVerified
+            }
+        });
+
+    } catch (error) {
+        console.error("Trainer Verification Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to update trainer verification"
         });
     }
 };
@@ -168,5 +249,6 @@ module.exports = {
     getAllTrainers,
     getTrainerById,
     updateTrainer,
-    deleteTrainer
+    deleteTrainer,
+    verifyTrainer
 };

@@ -863,6 +863,137 @@ const verifyTrainerEmailByAdmin = async (req, res) => {
     }
 };
 // ================================
+// SET / REVOKE TRAINER ADMIN APPROVAL
+// ================================
+
+const setTrainerApproval = async (req, res) => {
+    try {
+        res.set("Cache-Control", "no-store");
+
+        const { trainerId } = req.params;
+        const { isVerified } = req.body;
+
+        if (!isValidObjectId(trainerId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid trainer ID."
+            });
+        }
+
+        if (typeof isVerified !== "boolean") {
+            return res.status(400).json({
+                success: false,
+                message: "isVerified must be a boolean value."
+            });
+        }
+
+        // Find the linked trainer account. Legacy unlinked profiles
+        // cannot be approved because they have no verified User account.
+        const user = await User.findOne({
+            _id: trainerId,
+            role: "trainer"
+        }).select("_id isActive isEmailVerified");
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "Trainer account not found."
+            });
+        }
+
+        // Approval requires a verified email and an active account.
+        // Revocation remains possible even if the account is inactive.
+        if (isVerified && !user.isEmailVerified) {
+            return res.status(400).json({
+                success: false,
+                message: "Trainer email must be verified before admin approval."
+            });
+        }
+
+        if (isVerified && !user.isActive) {
+            return res.status(400).json({
+                success: false,
+                message: "Inactive trainer accounts cannot be approved."
+            });
+        }
+
+        const profile = await Trainer.findOne({
+            user: user._id
+        }).select("_id status isVerified");
+
+        if (!profile) {
+            return res.status(404).json({
+                success: false,
+                message: "Linked trainer profile not found."
+            });
+        }
+
+        if (isVerified && profile.status !== "Active") {
+            return res.status(400).json({
+                success: false,
+                message: "Inactive trainer profiles cannot be approved."
+            });
+        }
+
+        // Include Active in the approval update filter so a profile
+        // that becomes inactive cannot be approved by this operation.
+        const updatedProfile = await Trainer.findOneAndUpdate(
+            isVerified
+                ? {
+                    _id: profile._id,
+                    user: user._id,
+                    status: "Active"
+                }
+                : {
+                    _id: profile._id,
+                    user: user._id
+                },
+            {
+                $set: {
+                    isVerified
+                }
+            },
+            {
+                new: true,
+                runValidators: true
+            }
+        ).select("_id user status isVerified");
+
+        if (!updatedProfile) {
+            return res.status(409).json({
+                success: false,
+                message: "Trainer profile changed. Please refresh and try again."
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: isVerified
+                ? "Trainer approved successfully."
+                : "Trainer approval revoked successfully.",
+            trainer: {
+                userId: user._id,
+                profileId: updatedProfile._id,
+                isEmailVerified: user.isEmailVerified,
+                isVerified: updatedProfile.isVerified,
+                isActive: user.isActive,
+                status: updatedProfile.status
+            }
+        });
+
+    } catch (error) {
+        console.error("Set trainer approval error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to update trainer approval."
+        });
+    }
+};
+
+// ================================
+
+// ================================
 // GET MEMBER BY ID
 // ================================
 
@@ -1276,6 +1407,7 @@ const getAllTrainers = async (req, res) => {
                 role: user.role,
                 isActive: user.isActive,
                 isEmailVerified: user.isEmailVerified,
+                isVerified: profile?.isVerified === true,
                 accountExists: true,
                 profileExists: Boolean(profile),
 
@@ -1317,6 +1449,7 @@ const getAllTrainers = async (req, res) => {
                 role: "trainer",
                 isActive: false,
                 isEmailVerified: false,
+                isVerified: false,
                 accountExists: false,
                 profileExists: true,
 
@@ -1698,6 +1831,7 @@ module.exports = {
     createTrainer,
     getAllTrainers,
     verifyTrainerEmailByAdmin,
+    setTrainerApproval,
     getMemberById,
     updateMember,
     deactivateMember,

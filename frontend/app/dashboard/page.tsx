@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -87,12 +86,12 @@ export default function DashboardPage() {
   }
 
   const links = [
-    { href: "/dashboard", label: "Dashboard", icon: "⌂" },
-    { href: "/dashboard/profile", label: "My Profile", icon: "◉" },
-    { href: "/dashboard/attendance", label: "Attendance History", icon: "▤" },
-    { href: "/dashboard/attendance/scan", label: "QR Attendance", icon: "▦" },
-    { href: "/dashboard/workouts", label: "My Workouts", icon: "🏋️" },
-    { href: "/dashboard/progress", label: "My Progress", icon: "📈" },
+    { href: "/dashboard", label: "Dashboard", icon: "âŒ‚" },
+    { href: "/dashboard/profile", label: "My Profile", icon: "â—‰" },
+    { href: "/dashboard/attendance", label: "Attendance History", icon: "â–¤" },
+    { href: "/dashboard/attendance/scan", label: "QR Attendance", icon: "â–¦" },
+    { href: "/dashboard/workouts", label: "My Workouts", icon: "ðŸ‹ï¸" },
+    { href: "/dashboard/progress", label: "My Progress", icon: "ðŸ“ˆ" },
   ];
 
   return (
@@ -105,7 +104,7 @@ export default function DashboardPage() {
             className="fixed inset-0 z-40 bg-black/70"
           />
 
-          <aside className="fixed inset-y-0 left-0 z-50 flex w-[285px] flex-col border-r border-border bg-surface shadow-2xl">
+          <aside className="fixed inset-y-0 left-0 z-50 flex w-71.25 flex-col border-r border-border bg-surface shadow-2xl">
             <div className="flex items-center justify-between border-b border-border px-5 py-6">
               <div>
                 <p className="text-xl font-black tracking-[0.2em] text-primary">
@@ -118,7 +117,7 @@ export default function DashboardPage() {
                 aria-label="Close menu"
                 className="rounded-lg border border-border px-3 py-2 text-muted hover:border-primary hover:text-primary"
               >
-                ✕
+                âœ•
               </button>
             </div>
 
@@ -166,7 +165,7 @@ export default function DashboardPage() {
                 disabled={loggingOut}
                 className="w-full rounded-xl border border-red-500/30 px-4 py-3 text-left text-sm font-semibold text-red-400 transition hover:bg-red-500/10 disabled:opacity-50"
               >
-                {loggingOut ? "Logging out..." : "↪  Logout"}
+                {loggingOut ? "Logging out..." : "â†ª  Logout"}
               </button>
             </div>
           </aside>
@@ -222,14 +221,14 @@ export default function DashboardPage() {
         )}
 
         <section
-          className="relative mt-7 min-h-[340px] overflow-hidden rounded-3xl border border-border bg-cover bg-center shadow-2xl sm:min-h-[390px]"
+          className="relative mt-7 min-h-85 overflow-hidden rounded-3xl border border-border bg-cover bg-center shadow-2xl sm:min-h-97.5"
           style={{
             backgroundImage:
               "linear-gradient(90deg, rgba(15,19,24,0.97) 0%, rgba(15,19,24,0.86) 48%, rgba(15,19,24,0.32) 100%), url('https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1800&q=85')",
           }}
         >
           <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-primary/20 blur-3xl" />
-          <div className="relative flex min-h-[340px] items-center px-6 py-10 sm:min-h-[390px] sm:px-10 lg:px-14">
+          <div className="relative flex min-h-85 items-center px-6 py-10 sm:min-h-97.5 sm:px-10 lg:px-14">
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] text-orange-300">
                 <span className="h-2 w-2 rounded-full bg-primary" />
@@ -281,14 +280,14 @@ export default function DashboardPage() {
               className="group rounded-2xl border border-border bg-surface p-6 transition duration-300 hover:-translate-y-1 hover:border-primary/60 hover:shadow-xl hover:shadow-primary/5"
             >
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15 text-2xl text-primary">
-                ◉
+                â—‰
               </div>
               <h3 className="mt-5 text-lg font-bold">My Profile</h3>
               <p className="mt-2 text-sm leading-6 text-muted">
                 View and update your personal account information.
               </p>
               <p className="mt-5 text-sm font-bold text-primary transition group-hover:translate-x-1">
-                Manage Profile →
+                Manage Profile â†’
               </p>
             </Link>
 
@@ -297,14 +296,14 @@ export default function DashboardPage() {
               className="group rounded-2xl border border-border bg-surface p-6 transition duration-300 hover:-translate-y-1 hover:border-teal-400/50 hover:shadow-xl hover:shadow-teal-500/5"
             >
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-400/10 text-2xl text-teal-400">
-                ▤
+                â–¤
               </div>
               <h3 className="mt-5 text-lg font-bold">Attendance History</h3>
               <p className="mt-2 text-sm leading-6 text-muted">
                 Check your previous gym visits and attendance records.
               </p>
               <p className="mt-5 text-sm font-bold text-teal-400 transition group-hover:translate-x-1">
-                View History →
+                View History â†’
               </p>
             </Link>
 
@@ -313,14 +312,14 @@ export default function DashboardPage() {
               className="group rounded-2xl border border-border bg-surface p-6 transition duration-300 hover:-translate-y-1 hover:border-violet-400/50 hover:shadow-xl hover:shadow-violet-500/5"
             >
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-400/10 text-2xl text-violet-400">
-                ▦
+                â–¦
               </div>
               <h3 className="mt-5 text-lg font-bold">QR Check-in</h3>
               <p className="mt-2 text-sm leading-6 text-muted">
                 Open the QR scanner to mark your gym attendance.
               </p>
               <p className="mt-5 text-sm font-bold text-violet-400 transition group-hover:translate-x-1">
-                Open Scanner →
+                Open Scanner â†’
               </p>
             </Link>
 
@@ -329,7 +328,7 @@ export default function DashboardPage() {
               className="group rounded-2xl border border-border bg-surface p-6 transition duration-300 hover:-translate-y-1 hover:border-primary/60 hover:shadow-xl hover:shadow-primary/5"
             >
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15 text-2xl text-primary">
-                🏋️
+                ðŸ‹ï¸
               </div>
               <h3 className="mt-5 text-lg font-bold">My Workouts</h3>
               <p className="mt-2 text-sm leading-6 text-muted">
@@ -337,7 +336,7 @@ export default function DashboardPage() {
                 completed workouts.
               </p>
               <p className="mt-5 text-sm font-bold text-primary transition group-hover:translate-x-1">
-                View Workouts →
+                View Workouts â†’
               </p>
             </Link>
           </div>
@@ -358,13 +357,13 @@ export default function DashboardPage() {
               </p>
             </div>
             <div className="text-5xl" aria-hidden="true">
-              🏋️
+              ðŸ‹ï¸
             </div>
           </div>
         </section>
 
         <footer className="py-8 text-center text-xs text-muted">
-          © {new Date().getFullYear()} GYMFLOW. Member Portal.
+          Â© {new Date().getFullYear()} GYMFLOW. Member Portal.
         </footer>
       </div>
     </main>

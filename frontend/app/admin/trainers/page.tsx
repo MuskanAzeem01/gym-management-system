@@ -1,6 +1,9 @@
 
 "use client";
 
+import Link from "next/link";
+import { FiEye, FiEdit2, FiUserX, FiPlus, FiSearch, FiX } from "react-icons/fi";
+
 import {
   FormEvent,
   ChangeEvent,
@@ -15,6 +18,7 @@ import {
   UpdateTrainerPayload,
   createTrainer,
   getAllTrainers,
+  setTrainerApproval,
   verifyTrainerEmailByAdmin,
   updateTrainer,
   deactivateTrainer,
@@ -92,14 +96,19 @@ export default function TrainersPage() {
   // OTP verification
   const [otpValues, setOtpValues] = useState<Record<string, string>>({});
   const [verifyingTrainerId, setVerifyingTrainerId] = useState("");
+  const [otpOpenTrainerId, setOtpOpenTrainerId] = useState("");
   const [verificationError, setVerificationError] = useState("");
   const [verificationSuccess, setVerificationSuccess] = useState("");
+  // Admin approval
+const [approvingTrainerId, setApprovingTrainerId] = useState("");
+const [approvalError, setApprovalError] = useState("");
+const [approvalSuccess, setApprovalSuccess] = useState("");
 
   // Edit trainer
   const [editingTrainer, setEditingTrainer] = useState<AdminTrainer | null>(null);
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editError, setEditError] = useState("");
-  const [editSuccess, setEditSuccess] = useState("");
+  const [, setEditSuccess] = useState("");
   const [editForm, setEditForm] = useState<TrainerFormState>(initialFormData);
 
   // Deactivate
@@ -295,6 +304,7 @@ export default function TrainersPage() {
         ...current,
         [userId]: "",
       }));
+      setOtpOpenTrainerId("");
 
       setVerificationSuccess(response.message);
       await loadTrainers();
@@ -308,7 +318,48 @@ export default function TrainersPage() {
       setVerifyingTrainerId("");
     }
   }
+async function handleApproveTrainer(trainer: AdminTrainer) {
+  setApprovalError("");
+  setApprovalSuccess("");
 
+  // Approval API requires the trainer's User ID.
+  const userId = trainer.userId;
+
+  if (!userId || !trainer.accountExists || !trainer.profileExists) {
+    setApprovalError("Trainer account or profile is not properly linked.");
+    return;
+  }
+
+  if (!trainer.isEmailVerified) {
+    setApprovalError("Please verify trainer email before approval.");
+    return;
+  }
+
+  if (!trainer.isActive || trainer.status !== "Active") {
+    setApprovalError("Only active trainers can be approved.");
+    return;
+  }
+
+  setApprovingTrainerId(userId);
+
+  try {
+    const response = await setTrainerApproval(userId, true);
+
+    setApprovalSuccess(
+      response.message || "Trainer approved successfully."
+    );
+
+    await loadTrainers();
+  } catch (error) {
+    setApprovalError(
+      error instanceof Error
+        ? error.message
+        : "Unable to approve trainer."
+    );
+  } finally {
+    setApprovingTrainerId("");
+  }
+}
   function openEditForm(trainer: AdminTrainer) {
     setEditingTrainer(trainer);
     setEditError("");
@@ -466,7 +517,6 @@ export default function TrainersPage() {
       (trainer.fullName || trainer.name || "")
         .toLowerCase()
         .includes(query) ||
-      (trainer.email || "").toLowerCase().includes(query) ||
       (trainer.specialization || "").toLowerCase().includes(query)
     );
   });
@@ -497,17 +547,57 @@ export default function TrainersPage() {
             setSuccessMessage("");
             setShowForm(true);
           }}
-          className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white transition hover:opacity-90"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white shadow-lg shadow-primary/15 transition hover:-translate-y-0.5 hover:brightness-110"
         >
-          + Add Trainer
+          <FiPlus size={17} />
+          Add Trainer
         </button>
       </div>
 
-      {successMessage && (
-        <div className="rounded-xl border border-success/20 bg-success/10 p-4 text-sm text-success">
-          {successMessage}
-        </div>
-      )}
+      {/* SINGLE PAGE ALERT AREA */}
+{(
+  successMessage ||
+  loadError ||
+  verificationSuccess ||
+  verificationError ||
+  approvalSuccess ||
+  approvalError
+) && (
+  <div
+    className={`flex items-start justify-between gap-3 rounded-xl border p-4 text-sm ${
+      successMessage || verificationSuccess || approvalSuccess
+        ? "border-success/20 bg-success/10 text-success"
+        : "border-danger/20 bg-danger/10 text-danger"
+    }`}
+    role="alert"
+  >
+    <p>
+      {successMessage ||
+  verificationSuccess ||
+  approvalSuccess ||
+  approvalError ||
+  loadError ||
+  verificationError}
+    </p>
+
+    <button
+      type="button"
+      onClick={() => {
+        setSuccessMessage("");
+        setVerificationSuccess("");
+        setLoadError("");
+        setVerificationError("");
+        setApprovalSuccess("");
+setApprovalError("");
+      }}
+      aria-label="Close alert"
+      title="Close"
+      className="shrink-0 rounded-md p-1 transition hover:bg-black/5"
+    >
+      <FiX size={17} />
+    </button>
+  </div>
+)}
 
       {/* CREATE TRAINER FORM */}
       {showForm && (
@@ -1018,50 +1108,30 @@ export default function TrainersPage() {
       )}
 
       {/* TRAINER DIRECTORY */}
-      <div className="rounded-2xl border border-border bg-surface p-5">
-        <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="overflow-hidden rounded-2xl border border-border/80 bg-surface shadow-2xl shadow-black/20">
+        <div className="flex flex-col justify-between gap-4 border-b border-border bg-linear-to-r from-background/90 to-surface px-6 py-5 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-lg font-bold text-foreground">
               Trainer Directory
             </h2>
 
             <p className="mt-1 text-sm text-muted">
-              {trainers.length} trainer record(s)
+              {filteredTrainers.length} of {trainers.length} trainers
             </p>
           </div>
 
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search trainers..."
-            className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary sm:max-w-xs"
-          />
+          <div className="relative w-full sm:max-w-xs">
+            <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" size={16} />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search by name or specialty..."
+              aria-label="Search trainers by name or specialization"
+              className="w-full rounded-xl border border-border bg-background py-3 pl-10 pr-4 text-sm text-foreground outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-2 focus:ring-primary/15"
+            />
+          </div>
         </div>
-
-        {verificationSuccess && (
-          <div className="mb-4 rounded-xl border border-success/20 bg-success/10 p-4 text-sm text-success">
-            {verificationSuccess}
-          </div>
-        )}
-
-        {verificationError && (
-          <div className="mb-4 rounded-xl border border-danger/20 bg-danger/10 p-4 text-sm text-danger">
-            {verificationError}
-          </div>
-        )}
-
-        {editSuccess && (
-          <div className="mb-4 rounded-xl border border-success/20 bg-success/10 p-4 text-sm text-success">
-            {editSuccess}
-          </div>
-        )}
-
-        {loadError && (
-          <div className="mb-4 rounded-xl border border-danger/20 bg-danger/10 p-4 text-sm text-danger">
-            {loadError}
-          </div>
-        )}
 
         {loading ? (
           <p className="py-10 text-center text-sm text-muted">
@@ -1073,17 +1143,15 @@ export default function TrainersPage() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1250px] text-left">
+            <table className="w-full min-w-262.5 text-left">
               <thead>
-                <tr className="border-b border-border text-xs uppercase tracking-wider text-muted">
-                  <th className="px-4 py-3">Trainer</th>
-                  <th className="px-4 py-3">Specialization</th>
-                  <th className="px-4 py-3">Experience</th>
-                  <th className="px-4 py-3">Salary</th>
-                  <th className="px-4 py-3">Availability</th>
-                  <th className="px-4 py-3">Verification</th>
+                <tr className="border-b border-border bg-background/60 text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
+                  <th className="px-5 py-4">Trainer</th>
+                  <th className="px-5 py-4">Specialization</th>
+                  <th className="px-5 py-4">Experience</th>
+                  <th className="px-5 py-4">Email Verification</th>
+                  <th className="px-4 py-3">Admin Approval</th>
                   <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Joined</th>
                   <th className="px-4 py-3">Actions</th>
                 </tr>
               </thead>
@@ -1091,15 +1159,11 @@ export default function TrainersPage() {
               <tbody>
                 {filteredTrainers.map((trainer) => {
                   const displayName = trainer.fullName || trainer.name;
-                  const canVerify =
-                    trainer.accountExists && !trainer.isEmailVerified;
-
                   const rowStatus =
                     trainer.status || (trainer.isActive ? "Active" : "Inactive");
 
                   const canEdit = Boolean(trainer.profileExists);
                   const canDeactivate = rowStatus === "Active";
-
                   const currentTrainerId =
                     trainer.userId ||
                     trainer.profileId ||
@@ -1108,20 +1172,22 @@ export default function TrainersPage() {
                   return (
                     <tr
                       key={`${trainer.userId || "profile"}-${trainer.profileId || trainer._id}`}
-                      className="border-b border-border/60 last:border-0"
+                      className="border-b border-border/60 align-middle transition-colors hover:bg-background/45 last:border-0"
                     >
-                      <td className="px-4 py-4">
-                        <p className="font-semibold text-foreground">
-                          {displayName}
-                        </p>
-
-                        <p className="mt-1 text-xs text-muted">
-                          {trainer.email}
-                        </p>
-
-                        <p className="mt-1 text-xs text-muted">
-                          {trainer.phone || "No phone"}
-                        </p>
+                      <td className="px-5 py-5">
+                        <div className="flex min-w-47.5 items-center gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-sm font-bold text-primary ring-1 ring-primary/20">
+                            {(displayName || "T").trim().charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-foreground">
+                              {displayName}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-muted">
+                              Trainer
+                            </p>
+                          </div>
+                        </div>
 
                         {!trainer.accountExists && (
                           <p className="mt-2 text-xs text-warning">
@@ -1135,60 +1201,14 @@ export default function TrainersPage() {
                           </p>
                         )}
 
-                        {canVerify && trainer.userId && (
-                          <div className="mt-3 space-y-2">
-                            <input
-                              type="text"
-                              inputMode="numeric"
-                              autoComplete="one-time-code"
-                              maxLength={6}
-                              value={otpValues[trainer.userId] || ""}
-                              onChange={(event) => {
-                                const value = event.target.value.replace(
-                                  /\D/g,
-                                  ""
-                                );
 
-                                setOtpValues((current) => ({
-                                  ...current,
-                                  [trainer.userId as string]: value,
-                                }));
-
-                                setVerificationError("");
-                                setVerificationSuccess("");
-                              }}
-                              placeholder="Enter 6-digit OTP"
-                              disabled={
-                                verifyingTrainerId === trainer.userId
-                              }
-                              className="w-full max-w-[220px] rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
-                            />
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handleVerifyTrainer(
-                                  trainer.userId as string
-                                )
-                              }
-                              disabled={
-                                verifyingTrainerId === trainer.userId
-                              }
-                              className="block rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
-                            >
-                              {verifyingTrainerId === trainer.userId
-                                ? "Verifying..."
-                                : "Verify Email"}
-                            </button>
-                          </div>
-                        )}
                       </td>
 
-                      <td className="px-4 py-4 text-sm text-foreground">
+                      <td className="px-5 py-4 text-sm text-foreground">
                         {trainer.specialization || "—"}
                       </td>
 
-                      <td className="px-4 py-4 text-sm text-foreground">
+                      <td className="px-5 py-4 text-sm text-foreground">
                         {trainer.experience ?? "—"}
                         {trainer.experience !== null &&
                         trainer.experience !== undefined
@@ -1196,36 +1216,179 @@ export default function TrainersPage() {
                           : ""}
                       </td>
 
-                      <td className="px-4 py-4 text-sm text-foreground">
-                        {trainer.salary !== null &&
-                        trainer.salary !== undefined
-                          ? trainer.salary.toLocaleString()
-                          : "—"}
-                      </td>
-
-                      <td className="px-4 py-4 text-sm text-foreground">
-                        {trainer.availabilityStatus || "—"}
-                      </td>
-
-                      <td className="px-4 py-4">
-                        {!trainer.accountExists ? (
-                          <span className="rounded-full bg-warning/10 px-3 py-1 text-xs font-semibold text-warning">
-                            No Account
+                      {/* EMAIL VERIFICATION: button OR verified badge only */}
+                      <td className="px-5 py-4 text-center">
+                        {!trainer.accountExists || !trainer.userId ? (
+                          <span className="text-sm text-muted">—</span>
+                        ) : trainer.isEmailVerified ? (
+                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-success/10 px-3 py-1.5 text-xs font-semibold text-success">
+                            <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                            Verified
                           </span>
                         ) : (
-                          <span
-                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                              trainer.isEmailVerified
-                                ? "bg-success/10 text-success"
-                                : "bg-warning/10 text-warning"
-                            }`}
-                          >
-                            {trainer.isEmailVerified ? "Verified" : "Pending"}
-                          </span>
+                          <div className="flex max-w-47.5 flex-col gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOtpOpenTrainerId((current) =>
+                                  current === trainer.userId
+                                    ? ""
+                                    : (trainer.userId as string)
+                                );
+                                setVerificationError("");
+                                setVerificationSuccess("");
+                              }}
+                              disabled={verifyingTrainerId === trainer.userId}
+                              className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-bold text-primary transition hover:border-primary hover:bg-primary hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              Verify Email
+                            </button>
+
+                            {otpOpenTrainerId === trainer.userId && (
+                              <div
+                                className="fixed inset-0 z-80 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+                                role="presentation"
+                                onMouseDown={(event) => {
+                                  if (event.target === event.currentTarget && verifyingTrainerId !== trainer.userId) {
+                                    setOtpOpenTrainerId("");
+                                    setVerificationError("");
+                                  }
+                                }}
+                              >
+                                <div
+                                  role="dialog"
+                                  aria-modal="true"
+                                  aria-labelledby="trainer-otp-title"
+                                  className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-2xl"
+                                  onMouseDown={(event) => event.stopPropagation()}
+                                >
+                                  <div className="mb-5 flex items-start justify-between gap-4">
+                                    <div>
+                                      <p className="text-xs font-bold uppercase tracking-wider text-primary">Email verification</p>
+                                      <h3 id="trainer-otp-title" className="mt-1 text-xl font-bold text-foreground">Verify trainer email</h3>
+                                      <p className="mt-1 text-sm text-muted">Enter the 6-digit OTP to verify this trainer&apos;s email address.</p>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOtpOpenTrainerId("");
+                                        setVerificationError("");
+                                      }}
+                                      disabled={verifyingTrainerId === trainer.userId}
+                                      aria-label="Close OTP popup"
+                                      title="Close"
+                                      className="rounded-lg p-2 text-muted transition hover:bg-background hover:text-foreground disabled:opacity-40"
+                                    >
+                                      <FiX size={20} />
+                                    </button>
+                                  </div>
+
+                                  <label htmlFor={`trainer-otp-${trainer.userId}`} className="mb-2 block text-sm font-semibold text-foreground">6-digit OTP</label>
+                                  <input
+                                    id={`trainer-otp-${trainer.userId}`}
+                                    type="text"
+                                    inputMode="numeric"
+                                    autoComplete="one-time-code"
+                                    maxLength={6}
+                                    value={otpValues[trainer.userId] || ""}
+                                    onChange={(event) => {
+                                      const value = event.target.value.replace(/\D/g, "");
+                                      setOtpValues((current) => ({
+                                        ...current,
+                                        [trainer.userId as string]: value,
+                                      }));
+                                      setVerificationError("");
+                                    }}
+                                    placeholder="Enter 6-digit OTP"
+                                    disabled={verifyingTrainerId === trainer.userId}
+                                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm tracking-[0.25em] text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                                  />
+
+                                  {verificationError && (
+                                    <div className="mt-3 flex items-start justify-between gap-3 rounded-lg border border-danger/20 bg-danger/10 p-3 text-xs text-danger" role="alert">
+                                      <p>{verificationError}</p>
+                                      <button type="button" onClick={() => setVerificationError("")} aria-label="Close OTP error" className="shrink-0"><FiX size={15} /></button>
+                                    </div>
+                                  )}
+
+                                  <div className="mt-5 flex justify-end gap-3">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOtpOpenTrainerId("");
+                                        setVerificationError("");
+                                      }}
+                                      disabled={verifyingTrainerId === trainer.userId}
+                                      className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-background disabled:opacity-50"
+                                    >
+                                      Cancel
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleVerifyTrainer(trainer.userId as string)}
+                                      disabled={verifyingTrainerId === trainer.userId}
+                                      className="inline-flex min-w-30 items-center justify-center rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                      {verifyingTrainerId === trainer.userId ? "Verifying..." : "Verify Email"}
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
                         )}
                       </td>
 
-                      <td className="px-4 py-4">
+                      {/* ADMIN APPROVAL: read-only status; no approve/revoke actions */}
+                     {/* ADMIN APPROVAL */}
+<td className="px-5 py-4">
+  <div className="flex flex-col items-start gap-2">
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${
+        trainer.isVerified
+          ? "bg-success/10 text-success"
+          : "bg-warning/10 text-warning"
+      }`}
+    >
+      <span
+        className={`h-1.5 w-1.5 rounded-full ${
+          trainer.isVerified ? "bg-success" : "bg-warning"
+        }`}
+      />
+      {trainer.isVerified ? "Approved" : "Pending"}
+    </span>
+
+    {!trainer.isVerified &&
+      trainer.accountExists &&
+      trainer.profileExists &&
+      trainer.userId && (
+        <button
+          type="button"
+          onClick={() => void handleApproveTrainer(trainer)}
+          disabled={
+            approvingTrainerId === trainer.userId ||
+            !trainer.isEmailVerified ||
+            !trainer.isActive ||
+            trainer.status !== "Active"
+          }
+          title={
+            !trainer.isEmailVerified
+              ? "Verify email before approval"
+              : !trainer.isActive || trainer.status !== "Active"
+                ? "Trainer must be active before approval"
+                : "Approve trainer"
+          }
+          className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-bold text-primary transition hover:border-primary hover:bg-primary hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {approvingTrainerId === trainer.userId
+            ? "Approving..."
+            : "Approve"}
+        </button>
+      )}
+  </div>
+</td>
+
+                      <td className="px-5 py-4">
                         <span
                           className={`rounded-full px-3 py-1 text-xs font-semibold ${
                             rowStatus === "Active"
@@ -1237,52 +1400,53 @@ export default function TrainersPage() {
                         </span>
                       </td>
 
-                      <td className="px-4 py-4 text-sm text-muted">
-                        {trainer.joiningDate
-                          ? new Date(
-                              trainer.joiningDate
-                            ).toLocaleDateString()
-                          : trainer.createdAt
-                            ? new Date(
-                                trainer.createdAt
-                              ).toLocaleDateString()
-                            : "—"}
-                      </td>
+                      {/* ACTIONS COLUMN: fixed slots keep icon positions consistent */}
+                      <td className="px-5 py-4">
+                        <div className="flex min-w-33 items-center gap-2">
+                          {trainer.profileExists && trainer.profileId ? (
+                            <Link
+                              href={`/admin/trainers/${encodeURIComponent(trainer.profileId)}`}
+                              title="View Profile"
+                              aria-label={`View ${displayName}'s profile`}
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-muted transition hover:-translate-y-0.5 hover:border-primary hover:bg-primary/10 hover:text-primary"
+                            >
+                              <FiEye size={17} />
+                            </Link>
+                          ) : (
+                            <span className="h-9 w-9 shrink-0" aria-hidden="true" />
+                          )}
 
-                      {/* ACTIONS COLUMN */}
-                      <td className="px-4 py-4">
-                        <div className="flex min-w-[150px] flex-col gap-2">
-                          {canEdit && (
+                          {canEdit ? (
                             <button
                               type="button"
                               onClick={() => openEditForm(trainer)}
-                              className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-xs font-bold text-primary transition hover:bg-primary hover:text-white"
+                              title="Edit Trainer Profile"
+                              aria-label={`Edit ${displayName}'s profile`}
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary transition hover:-translate-y-0.5 hover:bg-primary hover:text-white"
                             >
-                              Edit
+                              <FiEdit2 size={16} />
                             </button>
+                          ) : (
+                            <span className="h-9 w-9 shrink-0" aria-hidden="true" />
                           )}
 
-                          {canDeactivate && (
+                          {canDeactivate ? (
                             <button
                               type="button"
-                              onClick={() =>
-                                void handleDeactivateTrainer(trainer)
-                              }
-                              disabled={
-                                deactivatingTrainerId === currentTrainerId
-                              }
-                              className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs font-bold text-danger transition hover:bg-danger hover:text-white disabled:opacity-50"
+                              onClick={() => void handleDeactivateTrainer(trainer)}
+                              disabled={deactivatingTrainerId === currentTrainerId}
+                              title="Deactivate trainer"
+                              aria-label={`Deactivate ${displayName}`}
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-danger/30 bg-danger/10 text-danger transition hover:border-danger hover:bg-danger hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                              {deactivatingTrainerId === currentTrainerId
-                                ? "Deactivating..."
-                                : "Deactivate"}
+                              {deactivatingTrainerId === currentTrainerId ? (
+                                <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                              ) : (
+                                <FiUserX size={17} />
+                              )}
                             </button>
-                          )}
-
-                          {!canEdit && !canDeactivate && (
-                            <span className="text-xs text-muted">
-                              No actions available
-                            </span>
+                          ) : (
+                            <span className="h-9 w-9 shrink-0" aria-hidden="true" />
                           )}
                         </div>
                       </td>

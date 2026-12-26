@@ -276,114 +276,122 @@ function AdminLayoutContent({
           pathname.startsWith(`${item.href}/`)
       )?.label || "Admin Portal";
 
-  if (loading || !user) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-background text-foreground">
-        <div className="text-center">
-          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-border border-t-primary" />
-          <p className="mt-4 text-sm text-muted">
-            Verifying admin access...
-          </p>
-        </div>
-      </main>
-    );
-  }
 
-  return (
+return (
     <div className="min-h-screen bg-background text-foreground md:flex">
-      {/* Desktop Sidebar */}
-   <aside className="fixed inset-y-0 left-0 z-40 hidden h-screen w-72 flex-col overflow-y-auto border-r border-border bg-surface md:flex">
-        <AdminSidebarContent
-          user={user}
-          pathname={pathname}
-          onNavigate={closeMobileMenu}
-          handleLogout={handleLogout}
-          loggingOut={loggingOut}
-        />
-      </aside>
+        {/* Desktop Sidebar */}
+        <aside className="fixed inset-y-0 left-0 z-40 hidden h-screen w-72 flex-col overflow-y-auto border-r border-border bg-surface md:flex">
+            {user && (
+                <AdminSidebarContent
+                    user={user}
+                    pathname={pathname}
+                    onNavigate={closeMobileMenu}
+                    handleLogout={handleLogout}
+                    loggingOut={loggingOut}
+                />
+            )}
+        </aside>
 
-      {/* Mobile Navigation */}
-      {mobileMenuOpen && (
-        <>
-          <button
-            type="button"
-            aria-label="Close navigation"
-            onClick={closeMobileMenu}
-            className="fixed inset-0 z-40 bg-black/70 md:hidden"
-          />
+        {/* Mobile Navigation */}
+        {mobileMenuOpen && user && (
+            <>
+                <button
+                    type="button"
+                    aria-label="Close navigation"
+                    onClick={closeMobileMenu}
+                    className="fixed inset-0 z-40 bg-black/70 md:hidden"
+                />
 
-         <aside className="fixed inset-y-0 left-0 z-50 flex h-screen w-72 flex-col overflow-y-auto border-r border-border bg-surface shadow-2xl md:hidden">
-            <div className="flex items-center justify-end px-4 pt-3">
-              <button
-                type="button"
-                onClick={closeMobileMenu}
-                aria-label="Close menu"
-                className="rounded-lg border border-border px-3 py-2 text-muted hover:border-primary hover:text-primary"
-              >
-                ✕
-              </button>
+                <aside className="fixed inset-y-0 left-0 z-50 flex h-screen w-72 flex-col overflow-y-auto border-r border-border bg-surface shadow-2xl md:hidden">
+                    <div className="flex items-center justify-end px-4 pt-3">
+                        <button
+                            type="button"
+                            onClick={closeMobileMenu}
+                            aria-label="Close menu"
+                            className="rounded-lg border border-border px-3 py-2 text-muted hover:border-primary hover:text-primary"
+                        >
+                            ✕
+                        </button>
+                    </div>
+
+                    <AdminSidebarContent
+                        user={user}
+                        pathname={pathname}
+                        onNavigate={closeMobileMenu}
+                        handleLogout={handleLogout}
+                        loggingOut={loggingOut}
+                    />
+                </aside>
+            </>
+        )}
+
+        <main className="min-w-0 flex-1 md:ml-72">
+            <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-background/95 px-4 py-4 backdrop-blur-xl sm:px-6 lg:px-8">
+                <div className="flex items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={() => setMobileMenuOpen(true)}
+                        aria-label="Open navigation"
+                        aria-expanded={mobileMenuOpen}
+                        className="flex h-10 w-10 shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-border text-muted transition hover:border-primary hover:text-primary md:hidden"
+                    >
+                        <span className="h-0.5 w-5 rounded bg-current" />
+                        <span className="h-0.5 w-5 rounded bg-current" />
+                        <span className="h-0.5 w-5 rounded bg-current" />
+                    </button>
+
+                    <div>
+                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
+                            GYMFLOW / ADMINISTRATION
+                        </p>
+                        <h1 className="mt-1 text-lg font-bold sm:text-xl">
+                            {currentPage}
+                        </h1>
+                    </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 rounded-full border border-success/20 bg-success/10 px-3 py-2">
+                        <span className="h-2 w-2 rounded-full bg-success" />
+                        <span className="text-xs font-bold text-success">
+                            Admin
+                        </span>
+                    </div>
+
+                    {user && (
+                        <button
+                            type="button"
+                            onClick={handleLogout}
+                            disabled={loggingOut}
+                            className="rounded-xl border border-red-500/30 px-4 py-2 text-sm font-semibold text-red-400 transition hover:bg-red-500/10 disabled:opacity-50"
+                        >
+                            {loggingOut ? "Logging out..." : "↪ Logout"}
+                        </button>
+                    )}
+                </div>
+            </header>
+
+            {/* Page content always remains rendered */}
+            <div className="p-4 sm:p-6 lg:p-8">
+                {children}
             </div>
+        </main>
 
-            <AdminSidebarContent
-              user={user}
-              pathname={pathname}
-              onNavigate={closeMobileMenu}
-              handleLogout={handleLogout}
-              loggingOut={loggingOut}
-            />
-          </aside>
-        </>
-      )}
-
-    <main className="min-w-0 flex-1 md:ml-72">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-background/95 px-4 py-4 backdrop-blur-xl sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open navigation"
-              aria-expanded={mobileMenuOpen}
-              className="flex h-10 w-10 shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-border text-muted transition hover:border-primary hover:text-primary md:hidden"
-            >
-              <span className="h-0.5 w-5 rounded bg-current" />
-              <span className="h-0.5 w-5 rounded bg-current" />
-              <span className="h-0.5 w-5 rounded bg-current" />
-            </button>
-
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
-                GYMFLOW / ADMINISTRATION
-              </p>
-              <h1 className="mt-1 text-lg font-bold sm:text-xl">
-                {currentPage}
-              </h1>
+        {/* Authentication loading overlay */}
+        {loading && (
+            <div className="fixed inset-0 z-100 flex items-center justify-center bg-background">
+                <div className="text-center">
+                    <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-border border-t-primary" />
+                    <p className="mt-4 text-sm text-muted">
+                        Verifying admin access...
+                    </p>
+                </div>
             </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-  <div className="flex items-center gap-2 rounded-full border border-success/20 bg-success/10 px-3 py-2">
-    <span className="h-2 w-2 rounded-full bg-success" />
-    <span className="text-xs font-bold text-success">Admin</span>
-  </div>
-
-  <button
-    type="button"
-    onClick={handleLogout}
-    disabled={loggingOut}
-    className="rounded-xl border border-red-500/30 px-4 py-2 text-sm font-semibold text-red-400 transition hover:bg-red-500/10 disabled:opacity-50"
-  >
-    {loggingOut ? "Logging out..." : "↪ Logout"}
-  </button>
-</div>
-        </header>
-
-        <div className="p-4 sm:p-6 lg:p-8">
-          {children}
-        </div>
-      </main>
+        )}
     </div>
-  );
+);
 }
+
 
 export default function AdminLayout({
   children,

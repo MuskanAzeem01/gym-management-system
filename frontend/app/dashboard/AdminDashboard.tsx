@@ -13,13 +13,13 @@ import {
   FiAlertCircle,
   FiRefreshCw,
   FiCalendar,
-  FiClock,
   FiCheckCircle,
   FiDollarSign,
 } from "react-icons/fi";
 
 import type { IconType } from "react-icons";
 import api from "@/lib/api";
+import { getAttendanceRecords } from "@/services/attendanceService";
 
 const CURRENT_YEAR = 2026;
 
@@ -69,6 +69,12 @@ interface DashboardData {
   };
 }
 
+interface WeeklyAttendanceItem {
+  date: string;
+  label: string;
+  count: number;
+}
+
 const initialData: DashboardData = {
   members: { total: 0, active: 0, inactive: 0 },
   trainers: { total: 0 },
@@ -102,6 +108,50 @@ const formatCurrency = (value: number) =>
     currency: "PKR",
     maximumFractionDigits: 0,
   }).format(value || 0);
+
+// ==========================================
+// LAST 7 DAYS DATE HELPER
+// ==========================================
+
+function getLastSevenAttendanceDays(): WeeklyAttendanceItem[] {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Karachi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const year = Number(
+    parts.find((part) => part.type === "year")?.value
+  );
+  const month = Number(
+    parts.find((part) => part.type === "month")?.value
+  );
+  const day = Number(
+    parts.find((part) => part.type === "day")?.value
+  );
+
+  return Array.from({ length: 7 }, (_, index) => {
+    const currentDate = new Date(
+      Date.UTC(year, month - 1, day - 6 + index)
+    );
+
+    const date = [
+      currentDate.getUTCFullYear(),
+      String(currentDate.getUTCMonth() + 1).padStart(2, "0"),
+      String(currentDate.getUTCDate()).padStart(2, "0"),
+    ].join("-");
+
+    return {
+      date,
+      label: new Intl.DateTimeFormat("en-US", {
+        weekday: "short",
+        timeZone: "UTC",
+      }).format(currentDate),
+      count: 0,
+    };
+  });
+}
 
 // ==========================================
 // STAT CARD
@@ -266,7 +316,6 @@ function FinanceLineChart({
             role="img"
             aria-label={title}
           >
-            {/* Horizontal grid lines */}
             {[0, 1, 2, 3, 4].map((step) => {
               const y = top + (step / 4) * (bottom - top);
 
@@ -296,7 +345,6 @@ function FinanceLineChart({
               );
             })}
 
-            {/* Data lines */}
             {series.map((item, seriesIndex) => {
               const points = values[seriesIndex] || [];
 
@@ -359,7 +407,6 @@ function FinanceLineChart({
               );
             })}
 
-            {/* Month labels */}
             {labels.map((label, index) => (
               <text
                 key={`${label}-${index}`}
@@ -376,7 +423,6 @@ function FinanceLineChart({
         </div>
       )}
 
-      {/* Latest month values */}
       <div
         className="mt-4 grid gap-3 border-t border-[#363D47] pt-4"
         style={{
@@ -416,6 +462,14 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+
+  // Attendance states
+  const [weeklyAttendance, setWeeklyAttendance] = useState<
+    WeeklyAttendanceItem[]
+  >([]);
+  const [attendanceLoading, setAttendanceLoading] = useState(true);
+  const [attendanceError, setAttendanceError] = useState("");
+  const [attendanceRefreshKey, setAttendanceRefreshKey] = useState(0);
 
   // ----------------------------------------
   // FETCH DASHBOARD
@@ -462,6 +516,7 @@ export default function AdminDashboard() {
       );
     } finally {
       setRefreshing(false);
+      setAttendanceRefreshKey((previous) => previous + 1);
     }
   }, []);
 
@@ -528,6 +583,60 @@ export default function AdminDashboard() {
       cancelled = true;
     };
   }, []);
+
+  // ----------------------------------------
+  // LAST 7 DAYS OVERALL ATTENDANCE
+  // ----------------------------------------
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadWeeklyAttendance = async () => {
+      setAttendanceLoading(true);
+      setAttendanceError("");
+
+      try {
+        const days = getLastSevenAttendanceDays();
+
+        const results = await Promise.all(
+          days.map(async (day) => {
+            const response = await getAttendanceRecords({
+              attendanceDate: day.date,
+              page: 1,
+              limit: 50,
+            });
+
+            return {
+              ...day,
+              count: response.pagination.totalRecords,
+            };
+          })
+        );
+
+        if (!cancelled) {
+          setWeeklyAttendance(results);
+        }
+      } catch (err) {
+        console.error("Weekly attendance error:", err);
+
+        if (!cancelled) {
+          setAttendanceError(
+            "Unable to load weekly attendance. Please try again."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setAttendanceLoading(false);
+        }
+      }
+    };
+
+    void loadWeeklyAttendance();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [attendanceRefreshKey]);
 
   // ----------------------------------------
   // MEMBER ANALYTICS
@@ -628,7 +737,7 @@ export default function AdminDashboard() {
   ];
 
   // ----------------------------------------
-  // CHART DATA FROM BACKEND
+  // FINANCE CHART DATA
   // ----------------------------------------
 
   const monthlyIncomeLabels =
@@ -650,19 +759,34 @@ export default function AdminDashboard() {
     ),
   ];
 
+  // ----------------------------------------
+  // ATTENDANCE SUMMARY
+  // ----------------------------------------
+
+  const totalWeeklyAttendance = weeklyAttendance.reduce(
+    (total, day) => total + day.count,
+    0
+  );
+
+  const highestDailyAttendance = Math.max(
+    0,
+    ...weeklyAttendance.map((day) => day.count)
+  );
+
+  const highestAttendanceDay = weeklyAttendance.find(
+    (day) => day.count === highestDailyAttendance && day.count > 0
+  );
+
   // ==========================================
   // RENDER
   // ==========================================
 
   return (
- <div className="min-h-screen bg-[#15191F] text-[#F4F5F7]">
-
-      <main className="min-h-screen  w-full">
+    <div className="min-h-screen bg-[#15191F] text-[#F4F5F7]">
+      <main className="min-h-screen w-full">
         {/* Header */}
         <header className="sticky top-0 z-20 flex h-19 items-center justify-between border-b border-[#363D47] bg-[#15191F]/95 px-5 backdrop-blur-xl md:px-8">
           <div className="flex items-center gap-4">
-
-
             <div>
               <h1 className="text-lg font-bold sm:text-xl">
                 Dashboard Overview
@@ -722,7 +846,7 @@ export default function AdminDashboard() {
             </div>
           </section>
 
-          {/* Error */}
+          {/* Dashboard Error */}
           {error && (
             <div className="flex items-start gap-3 rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300">
               <FiAlertCircle
@@ -1050,7 +1174,6 @@ export default function AdminDashboard() {
               </div>
             ) : (
               <div className="grid gap-5 xl:grid-cols-2">
-                {/* Monthly Income */}
                 <FinanceLineChart
                   title="Monthly Income"
                   subtitle="Actual payments received each month"
@@ -1066,7 +1189,6 @@ export default function AdminDashboard() {
                   values={monthlyIncomeValues}
                 />
 
-                {/* Revenue vs Refunds */}
                 <FinanceLineChart
                   title="Revenue vs Refunds"
                   subtitle="Monthly comparison of received payments and refunds"
@@ -1159,40 +1281,146 @@ export default function AdminDashboard() {
             )}
           </section>
 
-          {/* Attendance - Pending Developer A Integration */}
-          <section className="relative overflow-hidden rounded-2xl border border-dashed border-[#F47738]/40 bg-linear-to-r from-[#30251F]/60 to-[#252B33] p-5 sm:p-6">
-            <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#F47738]/10 blur-3xl" />
+          {/* ======================================
+              WEEKLY OVERALL ATTENDANCE ANALYTICS
+          ====================================== */}
 
-            <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-4">
-                <div className="rounded-xl bg-[#F47738]/10 p-3 text-[#F47738]">
-                  <FiCalendar size={25} />
-                </div>
+          <section className="rounded-2xl border border-[#363D47] bg-[#252B33] p-5 sm:p-6">
+            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-bold">
+                  Weekly Attendance Analytics
+                </h2>
 
-                <div>
-                  <h2 className="font-bold">
-                    Attendance Analytics
-                  </h2>
-
-                  <p className="mt-1 max-w-lg text-sm leading-6 text-[#9CA3AF]">
-                    Attendance reports, check-in activity and member
-                    attendance statistics will appear here.
-                  </p>
-
-                  <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#E6A23C]/20 bg-[#E6A23C]/10 px-3 py-1.5 text-xs font-medium text-[#E6A23C]">
-                    <FiClock size={13} />
-                    Waiting for attendance module integration
-                  </div>
-                </div>
+                <p className="mt-1 text-xs text-[#9CA3AF]">
+                  Overall gym attendance during the last 7 days
+                </p>
               </div>
 
-              <div className="hidden shrink-0 rounded-2xl border border-[#363D47] bg-[#1B2027]/70 p-5 sm:block">
-                <FiActivity
-                  size={36}
-                  className="text-[#F47738]/70"
-                />
+              <div className="rounded-xl bg-[#F47738]/10 p-3 text-[#F47738]">
+                <FiCalendar size={22} />
               </div>
             </div>
+
+            {attendanceLoading ? (
+              <div className="flex h-64 animate-pulse items-end justify-around gap-3 rounded-xl bg-[#1B2027] p-5">
+                {Array.from({ length: 7 }).map((_, index) => (
+                  <div
+                    key={index}
+                    className="w-full rounded-t-lg bg-[#363D47]"
+                    style={{ height: `${30 + index * 8}%` }}
+                  />
+                ))}
+              </div>
+            ) : attendanceError ? (
+              <div className="rounded-xl border border-red-400/20 bg-red-400/10 p-5 text-sm text-red-300">
+                <div className="flex items-center gap-2">
+                  <FiAlertCircle />
+                  {attendanceError}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAttendanceRefreshKey((previous) => previous + 1)
+                  }
+                  className="mt-3 font-semibold text-[#F47738] hover:underline"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <>
+                {/* Attendance Summary */}
+                <div className="mb-5 grid grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-[#1B2027] p-4">
+                    <p className="text-xs text-[#9CA3AF]">
+                      Total Attendance
+                    </p>
+
+                    <p className="mt-2 text-2xl font-bold text-[#F47738]">
+                      {formatNumber(totalWeeklyAttendance)}
+                    </p>
+
+                    <p className="mt-1 text-xs text-[#9CA3AF]">
+                      Last 7 days
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl bg-[#1B2027] p-4">
+                    <p className="text-xs text-[#9CA3AF]">
+                      Highest Daily Attendance
+                    </p>
+
+                    <p className="mt-2 text-2xl font-bold text-[#22C58B]">
+                      {formatNumber(highestDailyAttendance)}
+                    </p>
+
+                    <p className="mt-1 text-xs text-[#9CA3AF]">
+                      {highestAttendanceDay
+                        ? highestAttendanceDay.date
+                        : "No attendance recorded"}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Attendance Bar Chart */}
+                <div className="rounded-xl bg-[#1B2027] p-4 sm:p-6">
+                  {(() => {
+                    const maxCount = Math.max(
+                      1,
+                      ...weeklyAttendance.map((day) => day.count)
+                    );
+
+                    return (
+                      <div className="flex h-64 items-end justify-around gap-2 sm:gap-5">
+                        {weeklyAttendance.map((day) => {
+                          const barHeight =
+                            day.count > 0
+                              ? Math.max(
+                                  8,
+                                  (day.count / maxCount) * 100
+                                )
+                              : 0;
+
+                          return (
+                            <div
+                              key={day.date}
+                              className="flex h-full min-w-0 flex-1 flex-col items-center justify-end"
+                            >
+                              <span className="mb-2 text-xs font-semibold text-[#F4F5F7]">
+                                {formatNumber(day.count)}
+                              </span>
+
+                              <div className="flex h-[75%] w-full items-end justify-center">
+                                <div
+                                  title={`${day.date}: ${day.count} attendance records`}
+                                  className="w-full max-w-12 rounded-t-lg bg-[#F47738] transition-all duration-500 hover:bg-[#ff925b]"
+                                  style={{
+                                    height: `${barHeight}%`,
+                                    minHeight:
+                                      day.count > 0 ? "5px" : "0",
+                                  }}
+                                />
+                              </div>
+
+                              <span className="mt-3 text-xs text-[#9CA3AF]">
+                                {day.label}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                <div className="mt-4 flex items-center gap-2 text-xs text-[#9CA3AF]">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-[#F47738]" />
+                  Total member check-in records per day
+                </div>
+              </>
+            )}
           </section>
 
           {/* Footer */}

@@ -3,6 +3,7 @@ import api from "./api";
 
 export interface Trainer {
   _id: string;
+  user?: string;
   fullName: string;
   email: string;
   phone: string;
@@ -12,6 +13,9 @@ export interface Trainer {
   joiningDate: string;
   status: "Active" | "Inactive";
 
+  // Admin verification
+  isVerified: boolean;
+
   // Trainer availability details
   availableDays: string[];
   workingHours: {
@@ -20,6 +24,7 @@ export interface Trainer {
   };
   availabilityStatus: "Available" | "Unavailable";
 }
+
 export interface TrainerInput {
   fullName: string;
   email: string;
@@ -63,6 +68,18 @@ export const updateTrainer = async (
   data: Partial<TrainerInput>
 ) => {
   const response = await api.put(`/trainers/${id}`, data);
+  return response.data;
+};
+
+// Admin: Verify or revoke trainer verification
+export const verifyTrainer = async (
+  id: string,
+  isVerified: boolean
+) => {
+  const response = await api.patch(`/trainers/${id}/verify`, {
+    isVerified,
+  });
+
   return response.data;
 };
 
