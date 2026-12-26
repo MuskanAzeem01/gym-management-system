@@ -119,13 +119,13 @@ const getWorkoutPlans = async (trainerId) => {
 };
 
 const updateWorkoutPlan = async (planId, trainerId, data) => {
-    await getTrainerRecord(trainerId);
+    const trainer = await getTrainerRecord(trainerId);
 
     if (data.exercises) {
         await validatePlanExercises(data.exercises);
     }
 
-    return WorkoutPlan.findOneAndUpdate(
+    const updatedPlan = await WorkoutPlan.findOneAndUpdate(
         {
             _id: planId,
             createdBy: trainerId,
@@ -137,8 +137,37 @@ const updateWorkoutPlan = async (planId, trainerId, data) => {
             runValidators: true
         }
     ).populate("exercises.exercise");
-};
 
+    if (!updatedPlan) {
+        return null;
+    }
+
+    try {
+        const assignments = await WorkoutAssignment.find({
+            workoutPlan: updatedPlan._id,
+            status: "active"
+        }).select("member _id");
+
+        if (assignments.length > 0) {
+            await createBulkNotifications(
+                assignments.map(assignment => ({
+                    recipient: assignment.member,
+                    type: "workout_assigned",
+                    title: "Workout Plan Updated",
+                    message: `${trainer.name} updated your workout plan: ${updatedPlan.name}.`,
+                    relatedId: assignment._id
+                }))
+            );
+        }
+    } catch (notificationError) {
+        console.error(
+            "Workout plan update notification error:",
+            notificationError
+        );
+    }
+
+    return updatedPlan;
+};
 const deleteWorkoutPlan = async (planId, trainerId) => {
     await getTrainerRecord(trainerId);
 

@@ -37,6 +37,35 @@ const membershipSchema = new mongoose.Schema(
             default: "Active"
         },
 
+        // Expiry reminder email tracking
+        expiryReminderEmailSent: {
+            type: Boolean,
+            default: false
+        },
+
+        // Expiry reminder in-app notification tracking
+        expiryReminderNotificationSent: {
+            type: Boolean,
+            default: false
+        },
+
+        // Actual expiry email tracking
+        expiryEmailSent: {
+            type: Boolean,
+            default: false
+        },
+
+        // Actual expiry in-app notification tracking
+        expiryNotificationSent: {
+            type: Boolean,
+            default: false
+        },
+
+        expiryNotificationSentAt: {
+            type: Date,
+            default: null
+        },
+
         // Previous membership renewal history
         renewalHistory: [
             {
@@ -54,7 +83,7 @@ const membershipSchema = new mongoose.Schema(
     }
 );
 
-// Indexes for faster membership searches
+// Indexes
 membershipSchema.index({ member: 1, status: 1 });
 membershipSchema.index({ endDate: 1, status: 1 });
 

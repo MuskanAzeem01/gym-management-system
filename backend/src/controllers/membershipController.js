@@ -1,9 +1,66 @@
 
+const mongoose = require("mongoose");
+
 const Membership = require("../models/membership");
 const MembershipPlan = require("../models/membershipPlan");
 const User = require("../models/user");
 
-// Helper: Check and update membership expiry status
+const {
+    createNotification
+} = require("../services/notificationService");
+
+const sendEmail = require("../services/emailService");
+
+// =====================================
+// MEMBERSHIP NOTIFICATION + EMAIL
+// =====================================
+
+const notifyMembershipEvent = async ({
+    member,
+    membership,
+    type,
+    title,
+    message,
+    emailSubject,
+    emailMessage
+}) => {
+    // In-app notification
+    try {
+        await createNotification({
+            recipient: member._id,
+            type,
+            title,
+            message,
+            relatedId: membership._id
+        });
+    } catch (error) {
+        console.error(
+            "Membership in-app notification error:",
+            error.message
+        );
+    }
+
+    // Email notification
+    try {
+        if (member.email) {
+            await sendEmail({
+                to: member.email,
+                subject: emailSubject,
+                text: emailMessage
+            });
+        }
+    } catch (error) {
+        console.error(
+            "Membership email notification error:",
+            error.message
+        );
+    }
+};
+
+// =====================================
+// HELPER: CHECK MEMBERSHIP EXPIRY
+// =====================================
+
 const updateExpiryStatus = async (membership) => {
     if (
         membership.status === "Active" &&
@@ -16,7 +73,10 @@ const updateExpiryStatus = async (membership) => {
     return membership;
 };
 
-// Assign a membership plan to a member
+// =====================================
+// ASSIGN MEMBERSHIP
+// =====================================
+
 const assignMembership = async (req, res) => {
     try {
         const { memberId, planId } = req.body;
@@ -41,14 +101,14 @@ const assignMembership = async (req, res) => {
             });
         }
 
-        // Update expired memberships before checking active membership
+        // Update expired memberships
         const existingMemberships = await Membership.find({
             member: memberId,
             status: "Active"
         });
 
-        for (const membership of existingMemberships) {
-            await updateExpiryStatus(membership);
+        for (const existing of existingMemberships) {
+            await updateExpiryStatus(existing);
         }
 
         // Prevent overlapping active memberships
@@ -64,11 +124,13 @@ const assignMembership = async (req, res) => {
             });
         }
 
-        // Calculate membership expiry date
+        // Calculate dates
         const startDate = new Date();
         const endDate = new Date(startDate);
 
-        endDate.setDate(endDate.getDate() + plan.durationDays);
+        endDate.setDate(
+            endDate.getDate() + plan.durationDays
+        );
 
         // Create membership
         const membership = await Membership.create({
@@ -76,6 +138,29 @@ const assignMembership = async (req, res) => {
             plan: planId,
             startDate,
             endDate
+        });
+
+        // Send notifications
+        const formattedStartDate = startDate.toLocaleDateString("en-PK");
+        const formattedEndDate = endDate.toLocaleDateString("en-PK");
+
+        await notifyMembershipEvent({
+            member,
+            plan,
+            membership,
+            type: "membership_assigned",
+            title: "Membership Activated",
+            message: `Your ${plan.name} membership has been activated successfully.`,
+            emailSubject: "Your GymFlow Membership Is Activated!",
+            emailMessage:
+                `Hello ${member.name},\n\n` +
+                `Welcome to GymFlow!\n\n` +
+                `Your membership has been successfully activated.\n\n` +
+                `Membership Plan: ${plan.name}\n` +
+                `Start Date: ${formattedStartDate}\n` +
+                `Expiry Date: ${formattedEndDate}\n` +
+                `Status: Active\n\n` +
+                `Thank you for choosing GymFlow!`
         });
 
         res.status(201).json({
@@ -92,7 +177,10 @@ const assignMembership = async (req, res) => {
     }
 };
 
-// Get all memberships
+// =====================================
+// GET ALL MEMBERSHIPS
+// =====================================
+
 const getAllMemberships = async (req, res) => {
     try {
         const memberships = await Membership.find()
@@ -100,7 +188,6 @@ const getAllMemberships = async (req, res) => {
             .populate("plan", "name durationDays price")
             .sort({ createdAt: -1 });
 
-        // Automatically mark expired memberships
         for (const membership of memberships) {
             await updateExpiryStatus(membership);
         }
@@ -119,15 +206,14 @@ const getAllMemberships = async (req, res) => {
     }
 };
 
+// =====================================
+// GET MEMBER MEMBERSHIPS
+// =====================================
 
-const mongoose = require("mongoose");
-
-// Get memberships of one member
 const getMemberMemberships = async (req, res) => {
     try {
         const { memberId } = req.params;
 
-        // Validate member ID
         if (!mongoose.Types.ObjectId.isValid(memberId)) {
             return res.status(400).json({
                 success: false,
@@ -146,7 +232,6 @@ const getMemberMemberships = async (req, res) => {
             });
         }
 
-        // Only admin and member are allowed
         if (!["admin", "member"].includes(req.user.role)) {
             return res.status(403).json({
                 success: false,
@@ -178,8 +263,10 @@ const getMemberMemberships = async (req, res) => {
     }
 };
 
+// =====================================
+// RENEW MEMBERSHIP
+// =====================================
 
-// Renew an existing membership
 const renewMembership = async (req, res) => {
     try {
         const membership = await Membership.findById(req.params.id);
@@ -198,7 +285,9 @@ const renewMembership = async (req, res) => {
             });
         }
 
-        const plan = await MembershipPlan.findById(membership.plan);
+        const plan = await MembershipPlan.findById(
+            membership.plan
+        );
 
         if (!plan || plan.status !== "Active") {
             return res.status(400).json({
@@ -207,15 +296,26 @@ const renewMembership = async (req, res) => {
             });
         }
 
+        const member = await User.findById(membership.member);
+
+        if (!member) {
+            return res.status(404).json({
+                success: false,
+                message: "Membership member not found"
+            });
+        }
+
         const now = new Date();
         const previousEndDate = new Date(membership.endDate);
 
-        // If expired, renew from today; otherwise extend current expiry
         const newStartDate =
             previousEndDate > now ? previousEndDate : now;
 
         const newEndDate = new Date(newStartDate);
-        newEndDate.setDate(newEndDate.getDate() + plan.durationDays);
+
+        newEndDate.setDate(
+            newEndDate.getDate() + plan.durationDays
+        );
 
         // Save renewal history
         membership.renewalHistory.push({
@@ -227,10 +327,38 @@ const renewMembership = async (req, res) => {
         membership.startDate =
             membership.startDate || now;
 
-        membership.endDate = newEndDate;
+              membership.endDate = newEndDate;
         membership.status = "Active";
 
+        // Reset expiry tracking after renewal
+        membership.expiryReminderEmailSent = false;
+        membership.expiryReminderNotificationSent = false;
+        membership.expiryEmailSent = false;
+        membership.expiryNotificationSent = false;
+        membership.expiryNotificationSentAt = null;
+
         await membership.save();
+
+        // Send notifications
+        const formattedEndDate =
+            newEndDate.toLocaleDateString("en-PK");
+
+        await notifyMembershipEvent({
+            member,
+            plan,
+            membership,
+            type: "membership_renewed",
+            title: "Membership Renewed",
+            message: `Your ${plan.name} membership has been renewed successfully.`,
+            emailSubject: "Your GymFlow Membership Has Been Renewed!",
+            emailMessage:
+                `Hello ${member.name},\n\n` +
+                `Your GymFlow membership has been successfully renewed.\n\n` +
+                `Membership Plan: ${plan.name}\n` +
+                `New Expiry Date: ${formattedEndDate}\n` +
+                `Status: Active\n\n` +
+                `Thank you for staying with GymFlow!`
+        });
 
         res.status(200).json({
             success: true,
@@ -246,10 +374,15 @@ const renewMembership = async (req, res) => {
     }
 };
 
-// Cancel membership
+// =====================================
+// CANCEL MEMBERSHIP
+// =====================================
+
 const cancelMembership = async (req, res) => {
     try {
-        const membership = await Membership.findById(req.params.id);
+        const membership = await Membership.findById(
+            req.params.id
+        );
 
         if (!membership) {
             return res.status(404).json({
@@ -258,8 +391,39 @@ const cancelMembership = async (req, res) => {
             });
         }
 
+        const member = await User.findById(membership.member);
+
+        if (!member) {
+            return res.status(404).json({
+                success: false,
+                message: "Membership member not found"
+            });
+        }
+
+        const plan = await MembershipPlan.findById(
+            membership.plan
+        );
+
         membership.status = "Cancelled";
+
         await membership.save();
+
+        // Send notifications
+        await notifyMembershipEvent({
+            member,
+            plan,
+            membership,
+            type: "membership_cancelled",
+            title: "Membership Cancelled",
+            message: `Your ${plan?.name || "GymFlow"} membership has been cancelled.`,
+            emailSubject: "Your GymFlow Membership Has Been Cancelled",
+            emailMessage:
+                `Hello ${member.name},\n\n` +
+                `Your GymFlow membership has been cancelled.\n\n` +
+                `Membership Plan: ${plan?.name || "GymFlow Membership"}\n` +
+                `Status: Cancelled\n\n` +
+                `If you have questions, please contact GymFlow administration.`
+        });
 
         res.status(200).json({
             success: true,
@@ -274,6 +438,10 @@ const cancelMembership = async (req, res) => {
         });
     }
 };
+
+// =====================================
+// EXPORTS
+// =====================================
 
 module.exports = {
     assignMembership,
