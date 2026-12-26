@@ -33,6 +33,8 @@ const bookingRoutes = require("./routes/bookingRoutes");
 const equipmentRoutes = require("./routes/equipmentRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 
+//public Routes
+const publicRoutes = require("./routes/publicRoutes");
 // Security middleware
 const { csrfProtection } = require("./middleware/csrfMiddleware");
 
@@ -151,6 +153,8 @@ app.use("/api/bookings", bookingRoutes);
 // 22. Equipment
 app.use("/api/equipment", equipmentRoutes);
 
+// Public homepage data (read-only)
+app.use("/api/public", publicRoutes);
 // 23. Admin dashboard
 app.use("/api/dashboard", dashboardRoutes);
 
