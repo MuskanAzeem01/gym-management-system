@@ -32,7 +32,6 @@ export default function LoginPage() {
       setLoading(true);
       setError("");
 
-      // Login API
       const response = await api.post("/auth/login", {
         email,
         password,
@@ -43,10 +42,8 @@ export default function LoginPage() {
         return;
       }
 
-      // Logged-in user ki details hasil karo
       const userResponse = await api.get("/auth/me");
 
-      // Different possible response structures handle karo
       const payload = userResponse.data;
 
       const user =
@@ -55,27 +52,36 @@ export default function LoginPage() {
         payload.data ||
         payload;
 
-      // User role check karo
       const role = user?.role?.toLowerCase();
 
-      // Role ke mutabiq separate portal open karo
-     // Role ke mutabiq portal open karo
-// Redirect users to their separate portals based on role
-if (role === "admin") {
-  router.replace("/dashboard");
-} else if (role === "trainer") {
-  router.replace("/trainer");
-} else if (role === "member") {
-  router.replace("/member-booking");
-} else {
-  setError("Your account role is not authorized.");
-}
+      const params = new URLSearchParams(window.location.search);
+      const redirectUrl = params.get("redirect");
 
+      const isValidPurchaseRedirect =
+        !!redirectUrl &&
+        redirectUrl.startsWith("/membership/purchase/") &&
+        !redirectUrl.startsWith("//");
+
+      if (role === "admin") {
+        router.replace("/dashboard");
+      } else if (role === "trainer") {
+        router.replace("/trainer");
+      } else if (role === "member") {
+        router.replace("/member-booking");
+      } else if (role === "user") {
+        if (isValidPurchaseRedirect) {
+          router.replace(redirectUrl);
+        } else {
+          router.replace("/");
+        }
+      } else {
+        setError("Your account role is not authorized.");
+      }
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
         setError(
           err.response?.data?.message ||
-          "Login failed. Please check your credentials."
+            "Login failed. Please check your credentials."
         );
       } else {
         setError("Something went wrong. Please try again.");
@@ -87,11 +93,9 @@ if (role === "admin") {
 
   return (
     <main className="min-h-screen bg-background lg:grid lg:grid-cols-2">
-
       {/* LEFT SIDE - LOGIN FORM */}
       <section className="flex min-h-screen items-center justify-center px-6 py-12 sm:px-12">
         <div className="w-full max-w-md">
-
           <div className="mb-12 flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary">
               <FiActivity className="text-2xl text-background" />
@@ -118,7 +122,6 @@ if (role === "admin") {
           </div>
 
           <form onSubmit={handleLogin} className="space-y-5">
-
             <div>
               <label className="mb-2 block text-sm font-medium text-foreground">
                 Email Address
@@ -159,7 +162,9 @@ if (role === "admin") {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="text-muted hover:text-primary"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={
+                    showPassword ? "Hide password" : "Show password"
+                  }
                 >
                   {showPassword ? <FiEyeOff /> : <FiEye />}
                 </button>
@@ -180,23 +185,19 @@ if (role === "admin") {
               {loading ? "Signing in..." : "Sign In"}
               {!loading && <FiArrowRight />}
             </button>
-
           </form>
 
           <p className="mt-10 text-center text-xs text-muted">
             Secure Access · GymFlow © 2026
           </p>
-
         </div>
       </section>
 
       {/* RIGHT SIDE - VISUAL PANEL */}
       <section className="relative hidden min-h-screen overflow-hidden bg-surface lg:flex lg:items-center lg:justify-center">
-
         <div className="absolute inset-0 bg-linear-to-br from-primary/20 via-transparent to-background/90" />
 
         <div className="relative z-10 mx-auto max-w-lg px-10">
-
           <div className="mb-8 flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/40 bg-primary/10">
             <FiActivity className="text-4xl text-primary" />
           </div>
@@ -219,12 +220,13 @@ if (role === "admin") {
           </p>
 
           <div className="mt-12 grid grid-cols-2 gap-4">
-
             <div className="rounded-xl border border-border bg-background/60 p-5">
               <FiActivity className="mb-3 text-2xl text-primary" />
+
               <p className="font-semibold text-foreground">
                 Smart Management
               </p>
+
               <p className="mt-1 text-xs text-muted">
                 Everything organized.
               </p>
@@ -232,19 +234,18 @@ if (role === "admin") {
 
             <div className="rounded-xl border border-border bg-background/60 p-5">
               <FiLock className="mb-3 text-2xl text-primary" />
+
               <p className="font-semibold text-foreground">
                 Secure Access
               </p>
+
               <p className="mt-1 text-xs text-muted">
                 Protected user portals.
               </p>
             </div>
-
           </div>
-
         </div>
       </section>
-
     </main>
   );
 }

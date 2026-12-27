@@ -35,7 +35,7 @@ const userSchema = new mongoose.Schema(
 
         role: {
             type: String,
-            enum: ["admin", "trainer", "member"],
+            enum: ["admin", "trainer", "member", "user"],
             default: "member"
         },
 
@@ -44,7 +44,7 @@ const userSchema = new mongoose.Schema(
             default: true
         },
 
-        // Email Verification Fields
+        // Email verification
         isEmailVerified: {
             type: Boolean,
             default: false
@@ -74,7 +74,7 @@ const userSchema = new mongoose.Schema(
             default: undefined
         },
 
-        // Password Reset Fields
+        // Password reset
         resetPasswordTokenHash: {
             type: String,
             select: false,

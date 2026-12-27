@@ -17,7 +17,12 @@ const {
     getMyWorkoutLogsController
 } = require("../controllers/workoutController");
 
-const { protect, authorize } = require("../middleware/authMiddleware");
+const {
+    protect,
+    authorize
+} = require("../middleware/authMiddleware");
+
+const requireActiveMembership = require("../middleware/requireActiveMembership");
 
 const router = express.Router();
 
@@ -106,24 +111,27 @@ router.post(
 
 // =====================================
 // MEMBER WORKOUTS
-// MEMBER ONLY
+// MEMBER + ACTIVE MEMBERSHIP REQUIRED
 // =====================================
 
 router.get(
     "/my-workouts",
     authorize("member"),
+    requireActiveMembership,
     getMyWorkoutsController
 );
 
 router.post(
     "/logs",
     authorize("member"),
+    requireActiveMembership,
     createWorkoutLogController
 );
 
 router.get(
     "/my-logs",
     authorize("member"),
+    requireActiveMembership,
     getMyWorkoutLogsController
 );
 

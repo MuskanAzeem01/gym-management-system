@@ -37,11 +37,5 @@ router.patch("/:id/renew", authorize("admin"), renewMembership);
 
 // Admin: Cancel membership
 router.patch("/:id/cancel", authorize("admin"), cancelMembership);
-//member
-router.get(
-    "/member/:memberId",
-    authorize("admin", "member"),
-    getMemberMemberships
-);
 
 module.exports = router;
