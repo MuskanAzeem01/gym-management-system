@@ -63,7 +63,7 @@ app.use(cookieParser());
 // 4. General API rate limiter
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 100,
+  limit: process.env.NODE_ENV === "production" ? 100 : 1000,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   handler: (req, res) => {
