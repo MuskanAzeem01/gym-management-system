@@ -105,7 +105,12 @@ const signup = async (req, res) => {
             email: cleanEmail,
             password: hashedPassword,
             phone: cleanPhone,
-            role: "member",
+
+            // New registrations start as normal users.
+            // Membership activation will happen only after
+            // trusted backend payment verification.
+            role: "user",
+
             isEmailVerified: false,
             emailVerificationOTPHash: otpHash,
             emailVerificationExpiresAt: otpExpiresAt,
@@ -241,7 +246,6 @@ const login = async (req, res) => {
             });
         }
 
-        // Email verification check
         if (!user.isEmailVerified) {
             return res.status(403).json({
                 success: false,
@@ -376,7 +380,6 @@ const refresh = async (req, res) => {
     }
 };
 
-
 // GET CURRENT LOGGED-IN USER
 const getCurrentUser = async (req, res) => {
     try {
@@ -415,7 +418,6 @@ const logout = async (req, res) => {
             }
         }
 
-        // Clear authentication cookies
         res.clearCookie("accessToken", cookieOptions);
         res.clearCookie("refreshToken", cookieOptions);
 
