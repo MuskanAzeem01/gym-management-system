@@ -1,9 +1,29 @@
-
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  FiActivity,
+  FiArrowLeft,
+  FiArrowUpRight,
+  FiAward,
+  FiBarChart2,
+  FiCalendar,
+  FiCheckCircle,
+  FiClipboard,
+  FiClock,
+  FiEdit3,
+  FiInfo,
+  FiPlus,
+  FiRefreshCw,
+  FiSave,
+  FiTarget,
+  FiTrendingUp,
+  FiX,
+} from "react-icons/fi";
 
 import { ApiError } from "@/services/api";
 import { getMyProfile } from "@/services/authService";
@@ -38,17 +58,6 @@ const measurementFields: {
   { key: "neck", label: "Neck" },
 ];
 
-const getTodayDate = () => {
-  const date = new Date();
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
-};
-
-// Important: No Date() call during initial render.
-// This prevents Next.js prerendering errors.
 const createEmptyForm = () => ({
   weight: "",
   bodyFatPercentage: "",
@@ -66,14 +75,21 @@ const createEmptyForm = () => ({
   },
 });
 
+const getTodayDate = () => {
+  const date = new Date();
+
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
+    2,
+    "0"
+  )}-${String(date.getDate()).padStart(2, "0")}`;
+};
+
 const formatDate = (date: string) => {
-  const parsedDate = new Date(date);
+  const parsed = new Date(date);
 
-  if (Number.isNaN(parsedDate.getTime())) {
-    return "Invalid date";
-  }
+  if (Number.isNaN(parsed.getTime())) return "Invalid date";
 
-  return parsedDate.toLocaleDateString("en-GB", {
+  return parsed.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -81,7 +97,11 @@ const formatDate = (date: string) => {
 };
 
 const formatNumber = (value: number | null | undefined) => {
-  if (value === null || value === undefined || !Number.isFinite(value)) {
+  if (
+    value === null ||
+    value === undefined ||
+    !Number.isFinite(value)
+  ) {
     return "--";
   }
 
@@ -89,14 +109,110 @@ const formatNumber = (value: number | null | undefined) => {
 };
 
 // =====================================
+// SMALL COMPONENTS
+// =====================================
+
+function SectionHeading({
+  eyebrow,
+  title,
+  description,
+  icon,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+  icon: ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 text-primary">
+        {icon}
+      </div>
+
+      <div>
+        <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-primary">
+          {eyebrow}
+        </p>
+
+        <h2 className="mt-1 text-xl font-black tracking-tight">
+          {title}
+        </h2>
+
+        <p className="mt-1 text-sm text-muted">
+          {description}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  unit,
+  description,
+  icon,
+  accent,
+}: {
+  label: string;
+  value: string | number;
+  unit?: string;
+  description: string;
+  icon: ReactNode;
+  accent: string;
+}) {
+  return (
+    <motion.div
+      whileHover={{ y: -4 }}
+      transition={{ duration: 0.2 }}
+      className="group relative overflow-hidden rounded-2xl border border-border bg-surface p-5 shadow-lg shadow-black/5"
+    >
+      <div
+        className={`pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-current blur-3xl opacity-5 transition-opacity group-hover:opacity-15 ${accent}`}
+      />
+
+      <div className="relative flex items-center justify-between gap-3">
+        <p className="text-xs font-bold uppercase tracking-wider text-muted">
+          {label}
+        </p>
+
+        <div
+          className={`flex h-11 w-11 items-center justify-center rounded-xl bg-background text-xl ${accent}`}
+        >
+          {icon}
+        </div>
+      </div>
+
+      <div className="relative mt-5 flex items-baseline gap-1.5">
+        <span className="text-3xl font-black tracking-tight">
+          {value}
+        </span>
+
+        {unit && (
+          <span className="text-sm font-semibold text-muted">
+            {unit}
+          </span>
+        )}
+      </div>
+
+      <p className="relative mt-2 text-xs text-muted">
+        {description}
+      </p>
+    </motion.div>
+  );
+}
+
+// =====================================
 // PAGE
 // =====================================
 
 export default function ProgressPage() {
   const router = useRouter();
+  const reducedMotion = useReducedMotion();
 
   const [history, setHistory] = useState<ProgressRecord[]>([]);
-  const [statistics, setStatistics] = useState<ProgressStatistics | null>(null);
+  const [statistics, setStatistics] =
+    useState<ProgressStatistics | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -108,8 +224,12 @@ export default function ProgressPage() {
   const [todayDate, setTodayDate] = useState("");
   const [form, setForm] = useState(createEmptyForm);
 
+  const transition = reducedMotion
+    ? { duration: 0 }
+    : { duration: 0.35 };
+
   // =====================================
-  // CLIENT-SIDE DATE INITIALIZATION
+  // DATE INITIALIZATION
   // =====================================
 
   useEffect(() => {
@@ -131,10 +251,11 @@ export default function ProgressPage() {
     setError("");
 
     try {
-      const [historyResponse, statisticsResponse] = await Promise.all([
-        getMyProgressHistory(),
-        getMyProgressStatistics(),
-      ]);
+      const [historyResponse, statisticsResponse] =
+        await Promise.all([
+          getMyProgressHistory(),
+          getMyProgressStatistics(),
+        ]);
 
       setHistory(historyResponse.history || []);
       setStatistics(statisticsResponse.statistics);
@@ -145,7 +266,9 @@ export default function ProgressPage() {
       }
 
       setError(
-        err instanceof Error ? err.message : "Unable to load progress."
+        err instanceof Error
+          ? err.message
+          : "Unable to load progress."
       );
     } finally {
       setLoading(false);
@@ -153,7 +276,7 @@ export default function ProgressPage() {
   }, [router]);
 
   // =====================================
-  // VERIFY MEMBER AND INITIALIZE
+  // VERIFY MEMBER
   // =====================================
 
   useEffect(() => {
@@ -184,7 +307,9 @@ export default function ProgressPage() {
         }
 
         setError(
-          err instanceof Error ? err.message : "Unable to load progress."
+          err instanceof Error
+            ? err.message
+            : "Unable to load progress."
         );
 
         setLoading(false);
@@ -199,7 +324,7 @@ export default function ProgressPage() {
   }, [router, loadProgress]);
 
   // =====================================
-  // CLOSE MODAL WITH ESCAPE
+  // ESCAPE HANDLER
   // =====================================
 
   useEffect(() => {
@@ -242,7 +367,9 @@ export default function ProgressPage() {
   const chartPoints = useMemo(() => {
     if (chartRecords.length === 0) return [];
 
-    const weights = chartRecords.map((record) => record.weight as number);
+    const weights = chartRecords.map(
+      (record) => record.weight as number
+    );
 
     const minWeight = Math.min(...weights);
     const maxWeight = Math.max(...weights);
@@ -261,21 +388,25 @@ export default function ProgressPage() {
 
       const y =
         190 -
-        (((record.weight as number) - lowerBound) / chartRange) * 145;
+        (((record.weight as number) - lowerBound) / chartRange) *
+          145;
 
       return { x, y, record };
     });
   }, [chartRecords]);
 
   const linePath = chartPoints
-    .map((point, index) => {
-      return `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`;
-    })
+    .map(
+      (point, index) =>
+        `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`
+    )
     .join(" ");
 
   const areaPath =
     chartPoints.length > 0
-      ? `${linePath} L ${chartPoints[chartPoints.length - 1].x} 205 L ${chartPoints[0].x} 205 Z`
+      ? `${linePath} L ${
+          chartPoints[chartPoints.length - 1].x
+        } 205 L ${chartPoints[0].x} 205 Z`
       : "";
 
   // =====================================
@@ -289,10 +420,11 @@ export default function ProgressPage() {
   const latestMeasurements =
     statistics?.latestMeasurements?.bodyMeasurements;
 
-  const latestBodyFat = statistics?.latestProgress?.bodyFatPercentage;
+  const latestBodyFat =
+    statistics?.latestProgress?.bodyFatPercentage;
 
   // =====================================
-  // MODAL HANDLERS
+  // FORM HANDLERS
   // =====================================
 
   const handleOpenForm = () => {
@@ -314,11 +446,9 @@ export default function ProgressPage() {
     setError("");
   };
 
-  // =====================================
-  // SUBMIT PROGRESS
-  // =====================================
-
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault();
 
     if (saving) return;
@@ -336,7 +466,8 @@ export default function ProgressPage() {
       }
     });
 
-    const hasMeasurements = Object.keys(bodyMeasurements).length > 0;
+    const hasMeasurements =
+      Object.keys(bodyMeasurements).length > 0;
 
     if (
       !form.weight.trim() &&
@@ -391,12 +522,18 @@ export default function ProgressPage() {
     }
 
     const payload = {
-      ...(form.weight.trim() && { weight: Number(form.weight) }),
+      ...(form.weight.trim() && {
+        weight: Number(form.weight),
+      }),
       ...(form.bodyFatPercentage.trim() && {
         bodyFatPercentage: Number(form.bodyFatPercentage),
       }),
-      ...(hasMeasurements && { bodyMeasurements }),
-      recordedAt: new Date(`${form.recordedAt}T12:00:00`).toISOString(),
+      ...(hasMeasurements && {
+        bodyMeasurements,
+      }),
+      recordedAt: new Date(
+        `${form.recordedAt}T12:00:00`
+      ).toISOString(),
       notes: form.notes.trim(),
     };
 
@@ -411,7 +548,9 @@ export default function ProgressPage() {
       });
 
       setShowForm(false);
-      setSuccess("Your progress record has been saved successfully.");
+      setSuccess(
+        "Your progress record has been saved successfully."
+      );
 
       await loadProgress();
     } catch (err) {
@@ -421,7 +560,9 @@ export default function ProgressPage() {
       }
 
       setError(
-        err instanceof Error ? err.message : "Unable to save progress."
+        err instanceof Error
+          ? err.message
+          : "Unable to save progress."
       );
     } finally {
       setSaving(false);
@@ -436,9 +577,17 @@ export default function ProgressPage() {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background text-foreground">
         <div className="text-center">
-          <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-border border-t-primary" />
+          <div className="relative mx-auto h-14 w-14">
+            <div className="absolute inset-0 rounded-full border-4 border-border" />
+            <div className="absolute inset-0 animate-spin rounded-full border-4 border-transparent border-t-primary" />
 
-          <p className="mt-4 text-sm font-medium text-muted">
+            <FiActivity
+              className="absolute inset-0 m-auto text-primary"
+              size={19}
+            />
+          </div>
+
+          <p className="mt-5 text-sm font-semibold text-muted">
             Preparing your progress dashboard...
           </p>
         </div>
@@ -451,17 +600,21 @@ export default function ProgressPage() {
   // =====================================
 
   return (
-    <main className="min-h-screen overflow-hidden bg-background px-4 py-7 text-foreground sm:px-6 lg:px-8">
+    <main className="min-h-screen overflow-hidden bg-background px-4 py-6 text-foreground sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
-
         {/* HEADER */}
 
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <motion.header
+          initial={reducedMotion ? false : { opacity: 0, y: -12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={transition}
+          className="mb-8 flex flex-wrap items-center justify-between gap-4"
+        >
           <div>
-            <div className="mb-2 flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_12px_#f36b21]" />
+            <div className="mb-3 flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-primary shadow-[0_0_12px_#f47738]" />
 
-              <p className="text-xs font-black tracking-[0.28em] text-primary">
+              <p className="text-[10px] font-black tracking-[0.25em] text-primary">
                 GYMFLOW / FITNESS TRACKER
               </p>
             </div>
@@ -470,256 +623,189 @@ export default function ProgressPage() {
               My Progress
             </h1>
 
-            <p className="mt-2 max-w-xl text-sm text-muted">
-              Every workout, every measurement, every small improvement
-              brings you closer to your goal.
+            <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
+              Review your saved records, activity history and personal
+              milestones.
             </p>
           </div>
 
           <Link
             href="/dashboard"
-            className="rounded-xl border border-border bg-surface px-5 py-3 text-sm font-semibold transition hover:border-primary hover:text-primary"
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-sm font-bold transition hover:border-primary hover:text-primary"
           >
-            ← Dashboard
+            <FiArrowLeft />
+            Dashboard
           </Link>
-        </header>
+        </motion.header>
 
-        {/* HERO BANNER */}
+        {/* HERO */}
 
-        <section className="relative mb-7 overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-br from-[#f36b21]/20 via-surface to-surface p-6 shadow-xl sm:p-8">
-          <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
-
+        <motion.section
+          initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...transition, delay: 0.05 }}
+          className="relative mb-7 overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-br from-[#f47738]/15 via-surface to-surface p-6 shadow-xl sm:p-8"
+        >
+          <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-24 left-1/3 h-48 w-48 rounded-full bg-orange-500/10 blur-3xl" />
 
-          <div className="relative flex flex-col justify-between gap-6 md:flex-row md:items-center">
-            <div className="max-w-xl">
-              <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary">
-                <span>✦</span>
+          <div className="relative flex flex-col justify-between gap-8 md:flex-row md:items-center">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1.5 text-[10px] font-black tracking-widest text-primary">
+                <FiActivity />
                 YOUR FITNESS JOURNEY
               </span>
 
-              <h2 className="mt-4 text-2xl font-black leading-tight sm:text-3xl">
-                Progress takes time.
+              <h2 className="mt-5 text-3xl font-black leading-tight sm:text-4xl">
+                Your journey.
                 <span className="block text-primary">
-                  Keep showing up.
+                  Your records. Your pace.
                 </span>
               </h2>
 
-              <p className="mt-3 text-sm leading-6 text-muted">
-                Keep your measurements updated and see how far you have come.
-                Your progress is personal — make every record count.
+              <p className="mt-3 max-w-lg text-sm leading-7 text-muted">
+                Keep your records organized, review previous entries and
+                maintain a consistent overview of your fitness journey.
               </p>
 
               <button
                 type="button"
                 onClick={handleOpenForm}
-                className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-primary/25 transition hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0"
+                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-primary/25 transition hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0"
               >
-                <span className="text-lg">＋</span>
-                Add Progress
+                <FiPlus size={18} />
+                Add Progress Record
               </button>
             </div>
 
-            <div className="relative flex min-w-[180px] items-center justify-center">
-              <div className="flex h-36 w-36 items-center justify-center rounded-full border border-primary/30 bg-background/50 shadow-[0_0_50px_rgba(243,107,33,0.12)]">
-                <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full border-2 border-dashed border-primary/50">
-                  <span className="text-4xl">🏆</span>
+            <div className="relative flex items-center justify-center md:pr-8">
+              <div className="flex h-40 w-40 items-center justify-center rounded-full border border-primary/30 bg-background/40 shadow-[0_0_65px_rgba(244,119,56,0.13)]">
+                <div className="flex h-32 w-32 flex-col items-center justify-center rounded-full border-2 border-dashed border-primary/40">
+                  <FiAward size={40} className="text-primary" />
 
-                  <span className="mt-1 text-[10px] font-black tracking-widest text-primary">
+                  <span className="mt-3 text-[10px] font-black tracking-[0.2em] text-primary">
                     KEEP GOING
                   </span>
                 </div>
               </div>
             </div>
           </div>
-        </section>
+        </motion.section>
 
         {/* FEEDBACK */}
 
-        {error && !showForm && (
-          <div
-            role="alert"
-            className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400"
-          >
-            {error}
-          </div>
-        )}
+        <AnimatePresence>
+          {error && !showForm && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              role="alert"
+              className="mb-6 flex items-start gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400"
+            >
+              <FiInfo className="mt-0.5 shrink-0" />
+              {error}
+            </motion.div>
+          )}
 
-        {success && (
-          <div
-            role="status"
-            className="mb-6 flex items-center gap-3 rounded-xl border border-green-500/30 bg-green-500/10 p-4 text-sm text-green-400"
-          >
-            <span className="text-lg">✓</span>
-            {success}
-          </div>
-        )}
+          {success && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              role="status"
+              className="mb-6 flex items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-400"
+            >
+              <FiCheckCircle size={19} />
+              {success}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        {/* STAT CARDS */}
+        {/* STATISTICS */}
 
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <motion.section
+          initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...transition, delay: 0.1 }}
+          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <StatCard
+            label="Current Weight"
+            value={formatNumber(currentWeight)}
+            unit={
+              currentWeight !== null && currentWeight !== undefined
+                ? "kg"
+                : undefined
+            }
+            description="Latest recorded value"
+            icon={<FiActivity />}
+            accent="text-primary"
+          />
 
-          {/* CURRENT WEIGHT */}
+          <StatCard
+            label="Weight Change"
+            value={
+              weightChange !== null && weightChange !== undefined
+                ? `${weightChange > 0 ? "+" : ""}${formatNumber(
+                    weightChange
+                  )}`
+                : "--"
+            }
+            unit={
+              weightChange !== null && weightChange !== undefined
+                ? "kg"
+                : undefined
+            }
+            description="Change between first and latest record"
+            icon={<FiTrendingUp />}
+            accent="text-emerald-400"
+          />
 
-          <div className="group relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/15 to-surface p-5 transition hover:-translate-y-1 hover:border-primary/50">
-            <div className="absolute -right-5 -top-5 h-24 w-24 rounded-full bg-primary/10 blur-2xl transition group-hover:bg-primary/20" />
+          <StatCard
+            label="Total Records"
+            value={totalRecords}
+            description="Saved progress entries"
+            icon={<FiClipboard />}
+            accent="text-blue-400"
+          />
 
-            <div className="relative flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-muted">
-                  Current Weight
-                </p>
+          <StatCard
+            label="Body Fat"
+            value={formatNumber(latestBodyFat)}
+            unit={
+              latestBodyFat !== null && latestBodyFat !== undefined
+                ? "%"
+                : undefined
+            }
+            description="Latest recorded value"
+            icon={<FiTarget />}
+            accent="text-purple-400"
+          />
+        </motion.section>
 
-                <p className="mt-3 text-3xl font-black">
-                  {formatNumber(currentWeight)}
+        {/* CHART */}
 
-                  <span className="ml-1 text-sm font-semibold text-muted">
-                    {currentWeight !== null && currentWeight !== undefined
-                      ? "kg"
-                      : ""}
-                  </span>
-                </p>
-              </div>
-
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 text-2xl">
-                ⚖️
-              </div>
-            </div>
-
-            <p className="relative mt-4 text-xs text-muted">
-              Latest recorded body weight
-            </p>
-          </div>
-
-          {/* WEIGHT CHANGE */}
-
-          <div className="group relative overflow-hidden rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/10 to-surface p-5 transition hover:-translate-y-1 hover:border-emerald-500/40">
-            <div className="absolute -right-5 -top-5 h-24 w-24 rounded-full bg-emerald-500/10 blur-2xl" />
-
-            <div className="relative flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-muted">
-                  Weight Change
-                </p>
-
-                <p
-                  className={`mt-3 text-3xl font-black ${
-                    weightChange === null || weightChange === undefined
-                      ? ""
-                      : weightChange < 0
-                        ? "text-emerald-400"
-                        : weightChange > 0
-                          ? "text-primary"
-                          : "text-foreground"
-                  }`}
-                >
-                  {weightChange !== null && weightChange !== undefined
-                    ? `${weightChange > 0 ? "+" : ""}${formatNumber(weightChange)}`
-                    : "--"}
-
-                  {weightChange !== null && weightChange !== undefined && (
-                    <span className="ml-1 text-sm font-semibold">kg</span>
-                  )}
-                </p>
-              </div>
-
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-2xl">
-                📉
-              </div>
-            </div>
-
-            <p className="relative mt-4 text-xs text-muted">
-              Change from first to latest weight
-            </p>
-          </div>
-
-          {/* TOTAL RECORDS */}
-
-          <div className="group relative overflow-hidden rounded-2xl border border-blue-500/20 bg-gradient-to-br from-blue-500/10 to-surface p-5 transition hover:-translate-y-1 hover:border-blue-500/40">
-            <div className="absolute -right-5 -top-5 h-24 w-24 rounded-full bg-blue-500/10 blur-2xl" />
-
-            <div className="relative flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-muted">
-                  Total Records
-                </p>
-
-                <p className="mt-3 text-3xl font-black">
-                  {totalRecords}
-                </p>
-              </div>
-
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-500/15 text-2xl">
-                📅
-              </div>
-            </div>
-
-            <p className="relative mt-4 text-xs text-muted">
-              Progress entries saved
-            </p>
-          </div>
-
-          {/* BODY FAT */}
-
-          <div className="group relative overflow-hidden rounded-2xl border border-purple-500/20 bg-gradient-to-br from-purple-500/10 to-surface p-5 transition hover:-translate-y-1 hover:border-purple-500/40">
-            <div className="absolute -right-5 -top-5 h-24 w-24 rounded-full bg-purple-500/10 blur-2xl" />
-
-            <div className="relative flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-muted">
-                  Body Fat
-                </p>
-
-                <p className="mt-3 text-3xl font-black">
-                  {formatNumber(latestBodyFat)}
-
-                  <span className="ml-1 text-sm font-semibold text-muted">
-                    {latestBodyFat !== null && latestBodyFat !== undefined
-                      ? "%"
-                      : ""}
-                  </span>
-                </p>
-              </div>
-
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-500/15 text-2xl">
-                💪
-              </div>
-            </div>
-
-            <p className="relative mt-4 text-xs text-muted">
-              Latest recorded body fat
-            </p>
-          </div>
-        </section>
-
-        {/* WEIGHT CHART */}
-
-        <section className="mt-7 overflow-hidden rounded-3xl border border-border bg-surface shadow-lg">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-5 sm:px-7">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-primary" />
-
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
-                  Performance Analytics
-                </p>
-              </div>
-
-              <h2 className="mt-2 text-xl font-black">
-                Weight Progress
-              </h2>
-
-              <p className="mt-1 text-sm text-muted">
-                Your weight journey over time
-              </p>
-            </div>
+        <motion.section
+          initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...transition, delay: 0.15 }}
+          className="mt-7 overflow-hidden rounded-3xl border border-border bg-surface shadow-lg"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-5 py-5 sm:px-7">
+            <SectionHeading
+              eyebrow="Performance Analytics"
+              title="Weight Progress"
+              description="Review your recorded values over time."
+              icon={<FiBarChart2 size={21} />}
+            />
 
             <div className="rounded-xl border border-primary/20 bg-primary/10 px-4 py-2">
               <p className="text-[10px] font-bold uppercase tracking-wider text-muted">
                 Data points
               </p>
 
-              <p className="mt-0.5 text-lg font-black text-primary">
+              <p className="mt-0.5 text-xl font-black text-primary">
                 {chartRecords.length}
               </p>
             </div>
@@ -727,59 +813,61 @@ export default function ProgressPage() {
 
           <div className="p-4 sm:p-7">
             {chartPoints.length === 0 ? (
-              <div className="flex min-h-[230px] flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-background/40 px-5 text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-3xl">
-                  📈
+              <div className="flex min-h-[250px] flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-background/40 px-5 text-center">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                  <FiBarChart2 size={30} />
                 </div>
 
                 <h3 className="mt-4 text-base font-bold">
-                  Your chart is waiting
+                  No chart data available
                 </h3>
 
                 <p className="mt-2 max-w-sm text-sm leading-6 text-muted">
-                  Add your first weight record and your progress trend will
-                  appear here.
+                  Saved records containing a weight value will appear in
+                  this chart.
                 </p>
 
                 <button
                   type="button"
                   onClick={handleOpenForm}
-                  className="mt-4 rounded-lg border border-primary/40 px-4 py-2 text-sm font-bold text-primary transition hover:bg-primary hover:text-white"
+                  className="mt-5 rounded-xl border border-primary/40 px-4 py-2.5 text-sm font-bold text-primary transition hover:bg-primary hover:text-white"
                 >
-                  + Add First Record
+                  <FiPlus className="mr-2 inline" />
+                  Add Record
                 </button>
               </div>
             ) : (
               <>
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs text-muted">Latest weight</p>
+                    <p className="text-xs font-semibold text-muted">
+                      Latest recorded value
+                    </p>
 
-                    <p className="text-2xl font-black">
+                    <p className="mt-1 text-2xl font-black">
                       {formatNumber(currentWeight)}
-
                       <span className="ml-1 text-sm font-semibold text-muted">
                         kg
                       </span>
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2 rounded-full bg-primary/10 px-3 py-2 text-xs font-semibold text-primary">
+                  <div className="flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-2 text-xs font-bold text-primary">
                     <span className="h-2 w-2 rounded-full bg-primary" />
                     Weight trend
                   </div>
                 </div>
 
-                <div className="w-full overflow-hidden rounded-2xl bg-background/40 p-2 sm:p-4">
+                <div className="w-full overflow-hidden rounded-2xl border border-border bg-background/50 p-2 sm:p-4">
                   <svg
                     viewBox="0 0 640 235"
                     role="img"
                     aria-label="Weight progress chart"
-                    className="h-auto max-h-[250px] w-full"
+                    className="h-auto max-h-[280px] w-full"
                   >
                     <defs>
                       <linearGradient
-                        id="weightAreaGradient"
+                        id="progressAreaGradient"
                         x1="0"
                         y1="0"
                         x2="0"
@@ -787,26 +875,25 @@ export default function ProgressPage() {
                       >
                         <stop
                           offset="0%"
-                          stopColor="#f36b21"
-                          stopOpacity="0.35"
+                          stopColor="#f47738"
+                          stopOpacity="0.32"
                         />
-
                         <stop
                           offset="100%"
-                          stopColor="#f36b21"
+                          stopColor="#f47738"
                           stopOpacity="0.01"
                         />
                       </linearGradient>
 
                       <linearGradient
-                        id="weightLineGradient"
+                        id="progressLineGradient"
                         x1="0"
                         y1="0"
                         x2="1"
                         y2="0"
                       >
                         <stop offset="0%" stopColor="#fb923c" />
-                        <stop offset="100%" stopColor="#f36b21" />
+                        <stop offset="100%" stopColor="#f47738" />
                       </linearGradient>
                     </defs>
 
@@ -826,7 +913,7 @@ export default function ProgressPage() {
                     {chartPoints.length > 1 && (
                       <path
                         d={areaPath}
-                        fill="url(#weightAreaGradient)"
+                        fill="url(#progressAreaGradient)"
                       />
                     )}
 
@@ -834,7 +921,7 @@ export default function ProgressPage() {
                       <path
                         d={linePath}
                         fill="none"
-                        stroke="url(#weightLineGradient)"
+                        stroke="url(#progressLineGradient)"
                         strokeWidth="4"
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -848,7 +935,7 @@ export default function ProgressPage() {
                             cx={point.x}
                             cy={point.y}
                             r="13"
-                            fill="#f36b21"
+                            fill="#f47738"
                             opacity="0.15"
                           />
                         )}
@@ -856,8 +943,10 @@ export default function ProgressPage() {
                         <circle
                           cx={point.x}
                           cy={point.y}
-                          r={index === chartPoints.length - 1 ? 6 : 4}
-                          fill="#f36b21"
+                          r={
+                            index === chartPoints.length - 1 ? 6 : 4
+                          }
+                          fill="#f47738"
                           stroke="#fff"
                           strokeWidth="2"
                         />
@@ -877,7 +966,7 @@ export default function ProgressPage() {
                   </svg>
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                   <span>
                     First record: {formatDate(chartRecords[0].recordedAt)}
                   </span>
@@ -892,27 +981,25 @@ export default function ProgressPage() {
               </>
             )}
           </div>
-        </section>
+        </motion.section>
 
-        {/* LATEST MEASUREMENTS */}
+        {/* MEASUREMENTS */}
 
-        <section className="mt-7 rounded-3xl border border-border bg-surface p-5 shadow-lg sm:p-7">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
-                Body Overview
-              </p>
+        <motion.section
+          initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...transition, delay: 0.2 }}
+          className="mt-7 rounded-3xl border border-border bg-surface p-5 shadow-lg sm:p-7"
+        >
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+            <SectionHeading
+              eyebrow="Body Overview"
+              title="Latest Measurements"
+              description="Your most recently recorded measurements."
+              icon={<FiActivity size={21} />}
+            />
 
-              <h2 className="mt-2 text-xl font-black">
-                Latest Measurements
-              </h2>
-
-              <p className="mt-1 text-sm text-muted">
-                Your most recently recorded body measurements
-              </p>
-            </div>
-
-            <span className="rounded-xl bg-primary/10 px-3 py-2 text-xs font-bold text-primary">
+            <span className="rounded-xl border border-primary/20 bg-primary/10 px-3 py-2 text-[10px] font-black tracking-wider text-primary">
               CM / CENTIMETRES
             </span>
           </div>
@@ -926,8 +1013,9 @@ export default function ProgressPage() {
                 const value = latestMeasurements[key];
 
                 return (
-                  <div
+                  <motion.div
                     key={key}
+                    whileHover={{ y: -3 }}
                     className="rounded-2xl border border-border bg-background/50 p-4 transition hover:border-primary/40"
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -936,31 +1024,34 @@ export default function ProgressPage() {
                       </p>
 
                       <span className="text-sm text-primary">
-                        {["◈", "◇", "◎", "↗", "↖", "△", "▽", "○"][index]}
+                        {
+                          ["◈", "◇", "◎", "↗", "↖", "△", "▽", "○"][
+                            index
+                          ]
+                        }
                       </span>
                     </div>
 
                     <p className="mt-3 text-2xl font-black">
                       {formatNumber(value)}
-
                       <span className="ml-1 text-xs font-semibold text-muted">
                         cm
                       </span>
                     </p>
-                  </div>
+                  </motion.div>
                 );
               })}
             </div>
           ) : (
             <div className="rounded-2xl border border-dashed border-border bg-background/40 p-8 text-center">
-              <span className="text-3xl">📏</span>
+              <FiActivity className="mx-auto text-3xl text-primary" />
 
               <p className="mt-3 font-bold">
                 No measurements recorded yet
               </p>
 
               <p className="mt-1 text-sm text-muted">
-                Add your body measurements to see them here.
+                Saved measurements will appear here.
               </p>
 
               <button
@@ -968,48 +1059,45 @@ export default function ProgressPage() {
                 onClick={handleOpenForm}
                 className="mt-4 text-sm font-bold text-primary hover:underline"
               >
-                Add Measurements →
+                Add Measurements <FiArrowUpRight className="inline" />
               </button>
             </div>
           )}
-        </section>
+        </motion.section>
 
-        {/* PROGRESS HISTORY */}
+        {/* HISTORY */}
 
-        <section className="mt-7 overflow-hidden rounded-3xl border border-border bg-surface shadow-lg">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5 sm:p-7">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
-                Your Records
-              </p>
-
-              <h2 className="mt-2 text-xl font-black">
-                Progress History
-              </h2>
-
-              <p className="mt-1 text-sm text-muted">
-                Every saved record, all in one place.
-              </p>
-            </div>
+        <motion.section
+          initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...transition, delay: 0.25 }}
+          className="mt-7 overflow-hidden rounded-3xl border border-border bg-surface shadow-lg"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-5 sm:p-7">
+            <SectionHeading
+              eyebrow="Your Records"
+              title="Progress History"
+              description="Your saved records in one place."
+              icon={<FiCalendar size={21} />}
+            />
 
             <button
               type="button"
               onClick={loadProgress}
-              className="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold transition hover:border-primary hover:text-primary"
+              className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-bold transition hover:border-primary hover:text-primary"
             >
-              ↻ Refresh
+              <FiRefreshCw />
+              Refresh
             </button>
           </div>
 
           {history.length === 0 ? (
             <div className="p-10 text-center">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-3xl">
-                🏁
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <FiClock size={30} />
               </div>
 
-              <h3 className="mt-4 font-bold">
-                Your journey starts here
-              </h3>
+              <h3 className="mt-4 font-bold">No records yet</h3>
 
               <p className="mt-2 text-sm text-muted">
                 Your saved progress records will appear here.
@@ -1020,7 +1108,8 @@ export default function ProgressPage() {
                 onClick={handleOpenForm}
                 className="mt-5 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white transition hover:brightness-110"
               >
-                + Add Your First Progress
+                <FiPlus className="mr-2 inline" />
+                Add First Record
               </button>
             </div>
           ) : (
@@ -1028,8 +1117,8 @@ export default function ProgressPage() {
               {/* DESKTOP TABLE */}
 
               <div className="hidden overflow-x-auto md:block">
-                <table className="w-full min-w-[700px] text-left text-sm">
-                  <thead className="bg-background/80 text-[11px] uppercase tracking-wider text-muted">
+                <table className="w-full min-w-[760px] text-left text-sm">
+                  <thead className="bg-background/80 text-[10px] uppercase tracking-wider text-muted">
                     <tr>
                       <th className="px-6 py-4">Record Date</th>
                       <th className="px-6 py-4">Weight</th>
@@ -1042,7 +1131,9 @@ export default function ProgressPage() {
                   <tbody>
                     {history.map((record) => {
                       const measurements = record.bodyMeasurements
-                        ? Object.entries(record.bodyMeasurements).filter(
+                        ? Object.entries(
+                            record.bodyMeasurements
+                          ).filter(
                             ([, value]) => typeof value === "number"
                           )
                         : [];
@@ -1050,7 +1141,7 @@ export default function ProgressPage() {
                       return (
                         <tr
                           key={record._id}
-                          className="border-t border-border transition hover:bg-background/60"
+                          className="border-t border-border transition hover:bg-background/50"
                         >
                           <td className="whitespace-nowrap px-6 py-5 font-semibold">
                             {formatDate(record.recordedAt)}
@@ -1072,7 +1163,7 @@ export default function ProgressPage() {
                               : "--"}
                           </td>
 
-                          <td className="max-w-[230px] px-6 py-5 text-muted">
+                          <td className="max-w-[250px] px-6 py-5 text-xs leading-6 text-muted">
                             {measurements.length > 0
                               ? measurements
                                   .map(([key, value]) => {
@@ -1087,7 +1178,7 @@ export default function ProgressPage() {
                               : "--"}
                           </td>
 
-                          <td className="max-w-[180px] px-6 py-5 text-muted">
+                          <td className="max-w-[180px] px-6 py-5 text-xs text-muted">
                             {record.notes || "--"}
                           </td>
                         </tr>
@@ -1097,12 +1188,14 @@ export default function ProgressPage() {
                 </table>
               </div>
 
-              {/* MOBILE HISTORY CARDS */}
+              {/* MOBILE CARDS */}
 
               <div className="space-y-3 p-4 md:hidden">
                 {history.map((record) => {
                   const measurements = record.bodyMeasurements
-                    ? Object.entries(record.bodyMeasurements).filter(
+                    ? Object.entries(
+                        record.bodyMeasurements
+                      ).filter(
                         ([, value]) => typeof value === "number"
                       )
                     : [];
@@ -1117,12 +1210,12 @@ export default function ProgressPage() {
                           {formatDate(record.recordedAt)}
                         </p>
 
-                        <span className="rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
-                          Progress Record
+                        <span className="rounded-lg bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">
+                          PROGRESS RECORD
                         </span>
                       </div>
 
-                      <div className="mt-4 grid grid-cols-2 gap-3">
+                      <div className="mt-4 grid grid-cols-2 gap-4">
                         <div>
                           <p className="text-xs text-muted">Weight</p>
 
@@ -1182,263 +1275,304 @@ export default function ProgressPage() {
             </>
           )}
 
-          <div className="border-t border-border bg-background/40 px-5 py-4 text-xs text-muted sm:px-7">
-            <span className="mr-2 text-primary">●</span>
-            Progress records are append-only. Previous records are preserved
-            and cannot be edited or deleted.
+          <div className="border-t border-border bg-background/40 px-5 py-4 text-xs leading-5 text-muted sm:px-7">
+            <FiInfo className="mr-2 inline text-primary" />
+            Progress records are append-only. Previous records are
+            preserved and cannot be edited or deleted.
           </div>
-        </section>
+        </motion.section>
       </div>
 
-      {/* =====================================
-          ADD PROGRESS MODAL
-      ===================================== */}
+      {/* ADD PROGRESS MODAL */}
 
-      {showForm && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !saving) {
-              handleCloseForm();
-            }
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="progress-modal-title"
-            className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-primary/20 bg-surface shadow-2xl shadow-black/40"
+      <AnimatePresence>
+        {showForm && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-md sm:p-6"
+            onMouseDown={(event) => {
+              if (
+                event.target === event.currentTarget &&
+                !saving
+              ) {
+                handleCloseForm();
+              }
+            }}
           >
-            {/* MODAL HEADER */}
+            <motion.div
+              initial={
+                reducedMotion
+                  ? false
+                  : { opacity: 0, y: 25, scale: 0.97 }
+              }
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 20, scale: 0.97 }}
+              transition={{ duration: 0.22 }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="progress-modal-title"
+              className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-primary/20 bg-surface shadow-2xl shadow-black/50"
+            >
+              {/* MODAL HEADER */}
 
-            <div className="relative flex items-center justify-between gap-4 overflow-hidden border-b border-border bg-gradient-to-r from-primary/15 to-transparent px-5 py-5 sm:px-7">
-              <div className="pointer-events-none absolute -right-8 -top-16 h-40 w-40 rounded-full bg-primary/10 blur-2xl" />
+              <div className="relative flex items-center justify-between gap-4 overflow-hidden border-b border-border bg-gradient-to-r from-primary/15 to-transparent px-5 py-5 sm:px-7">
+                <div className="pointer-events-none absolute -right-8 -top-16 h-40 w-40 rounded-full bg-primary/10 blur-2xl" />
 
-              <div className="relative">
-                <p className="text-[10px] font-black tracking-[0.22em] text-primary">
-                  GYMFLOW / NEW ENTRY
-                </p>
+                <div className="relative">
+                  <p className="text-[10px] font-black tracking-[0.22em] text-primary">
+                    GYMFLOW / NEW ENTRY
+                  </p>
 
-                <h2
-                  id="progress-modal-title"
-                  className="mt-1 text-xl font-black sm:text-2xl"
+                  <h2
+                    id="progress-modal-title"
+                    className="mt-1 text-xl font-black sm:text-2xl"
+                  >
+                    Add Progress Record
+                  </h2>
+
+                  <p className="mt-1 text-xs text-muted">
+                    Enter the information you want to record.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCloseForm}
+                  disabled={saving}
+                  aria-label="Close progress form"
+                  className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-lg transition hover:border-primary hover:text-primary disabled:opacity-50"
                 >
-                  Add Progress Record
-                </h2>
-
-                <p className="mt-1 text-xs text-muted">
-                  Record your latest fitness results.
-                </p>
+                  <FiX />
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={handleCloseForm}
-                disabled={saving}
-                aria-label="Close progress form"
-                className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-lg transition hover:border-primary hover:text-primary disabled:opacity-50"
+              {/* FORM */}
+
+              <form
+                onSubmit={handleSubmit}
+                className="flex min-h-0 flex-1 flex-col"
               >
-                ✕
-              </button>
-            </div>
+                <div className="space-y-7 overflow-y-auto p-5 sm:p-7">
+                  {error && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400"
+                    >
+                      <FiInfo className="mt-0.5 shrink-0" />
+                      {error}
+                    </div>
+                  )}
 
-            {/* MODAL FORM */}
+                  {/* BASIC INFORMATION */}
 
-            <form
-              onSubmit={handleSubmit}
-              className="flex min-h-0 flex-1 flex-col"
-            >
-              <div className="space-y-7 overflow-y-auto p-5 sm:p-7">
-                {error && (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400"
-                  >
-                    {error}
-                  </div>
-                )}
+                  <section>
+                    <div className="mb-5 flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                        <FiActivity size={19} />
+                      </div>
 
-                {/* BASIC INFORMATION */}
+                      <div>
+                        <h3 className="font-bold">
+                          Basic Information
+                        </h3>
 
-                <section>
-                  <div className="mb-4 flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary">
-                      ⚖
+                        <p className="text-xs text-muted">
+                          Enter at least one value.
+                        </p>
+                      </div>
                     </div>
 
-                    <div>
-                      <h3 className="font-bold">Basic Information</h3>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className="text-sm font-semibold text-muted">
+                          Weight (kg)
+                        </label>
 
-                      <p className="text-xs text-muted">
-                        Enter at least one value.
-                      </p>
-                    </div>
-                  </div>
+                        <input
+                          type="number"
+                          min="1"
+                          max="500"
+                          step="0.1"
+                          value={form.weight}
+                          onChange={(event) =>
+                            setForm((previous) => ({
+                              ...previous,
+                              weight: event.target.value,
+                            }))
+                          }
+                          placeholder="Enter value"
+                          className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none transition placeholder:text-muted/50 focus:border-primary focus:ring-2 focus:ring-primary/10"
+                        />
+                      </div>
 
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className="text-sm font-semibold text-muted">
-                        Weight (kg)
-                      </label>
-
-                      <input
-                        type="number"
-                        min="1"
-                        max="500"
-                        step="0.1"
-                        value={form.weight}
-                        onChange={(event) =>
-                          setForm({
-                            ...form,
-                            weight: event.target.value,
-                          })
-                        }
-                        placeholder="e.g. 72.5"
-                        className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 outline-none transition placeholder:text-muted/60 focus:border-primary focus:ring-2 focus:ring-primary/10"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-sm font-semibold text-muted">
-                        Body Fat (%)
-                      </label>
-
-                      <input
-                        type="number"
-                        min="0.1"
-                        max="100"
-                        step="0.1"
-                        value={form.bodyFatPercentage}
-                        onChange={(event) =>
-                          setForm({
-                            ...form,
-                            bodyFatPercentage: event.target.value,
-                          })
-                        }
-                        placeholder="e.g. 18.5"
-                        className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 outline-none transition placeholder:text-muted/60 focus:border-primary focus:ring-2 focus:ring-primary/10"
-                      />
-                    </div>
-
-                    <div className="sm:col-span-2">
-                      <label className="text-sm font-semibold text-muted">
-                        Record Date
-                      </label>
-
-                      <input
-                        type="date"
-                        max={todayDate || undefined}
-                        value={form.recordedAt}
-                        onChange={(event) =>
-                          setForm({
-                            ...form,
-                            recordedAt: event.target.value,
-                          })
-                        }
-                        required
-                        className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
-                      />
-                    </div>
-                  </div>
-                </section>
-
-                {/* BODY MEASUREMENTS */}
-
-                <section className="border-t border-border pt-6">
-                  <div className="mb-4 flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/15 text-blue-400">
-                      📏
-                    </div>
-
-                    <div>
-                      <h3 className="font-bold">Body Measurements</h3>
-
-                      <p className="text-xs text-muted">
-                        All values are in centimetres (cm). Optional fields.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {measurementFields.map(({ key, label }) => (
-                      <div key={key}>
-                        <label className="text-xs font-semibold text-muted">
-                          {label}
+                      <div>
+                        <label className="text-sm font-semibold text-muted">
+                          Body Fat (%)
                         </label>
 
                         <input
                           type="number"
                           min="0.1"
+                          max="100"
                           step="0.1"
-                          value={form.measurements[key]}
+                          value={form.bodyFatPercentage}
                           onChange={(event) =>
-                            setForm({
-                              ...form,
-                              measurements: {
-                                ...form.measurements,
-                                [key]: event.target.value,
-                              },
-                            })
+                            setForm((previous) => ({
+                              ...previous,
+                              bodyFatPercentage: event.target.value,
+                            }))
                           }
-                          placeholder="cm"
-                          className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-3 text-sm outline-none transition placeholder:text-muted/50 focus:border-primary focus:ring-2 focus:ring-primary/10"
+                          placeholder="Enter value"
+                          className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none transition placeholder:text-muted/50 focus:border-primary focus:ring-2 focus:ring-primary/10"
                         />
                       </div>
-                    ))}
-                  </div>
-                </section>
 
-                {/* NOTES */}
+                      <div className="sm:col-span-2">
+                        <label className="text-sm font-semibold text-muted">
+                          Record Date
+                        </label>
 
-                <section className="border-t border-border pt-6">
-                  <label className="text-sm font-semibold text-muted">
-                    Notes (optional)
-                  </label>
+                        <input
+                          type="date"
+                          max={todayDate || undefined}
+                          value={form.recordedAt}
+                          onChange={(event) =>
+                            setForm((previous) => ({
+                              ...previous,
+                              recordedAt: event.target.value,
+                            }))
+                          }
+                          required
+                          className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
+                        />
+                      </div>
+                    </div>
+                  </section>
 
-                  <textarea
-                    rows={3}
-                    maxLength={500}
-                    value={form.notes}
-                    onChange={(event) =>
-                      setForm({
-                        ...form,
-                        notes: event.target.value,
-                      })
-                    }
-                    placeholder="How are you feeling? Any progress worth remembering?"
-                    className="mt-2 w-full resize-y rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none transition placeholder:text-muted/60 focus:border-primary focus:ring-2 focus:ring-primary/10"
-                  />
+                  {/* MEASUREMENTS */}
 
-                  <p className="mt-1 text-right text-xs text-muted">
-                    {form.notes.length}/500
-                  </p>
-                </section>
-              </div>
+                  <section className="border-t border-border pt-6">
+                    <div className="mb-5 flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/15 text-blue-400">
+                        <FiActivity size={19} />
+                      </div>
 
-              {/* MODAL FOOTER */}
+                      <div>
+                        <h3 className="font-bold">
+                          Body Measurements
+                        </h3>
 
-              <div className="flex flex-col-reverse gap-3 border-t border-border bg-background/40 p-4 sm:flex-row sm:justify-end sm:px-7">
-                <button
-                  type="button"
-                  onClick={handleCloseForm}
-                  disabled={saving}
-                  className="rounded-xl border border-border px-5 py-3 text-sm font-bold transition hover:border-primary hover:text-primary disabled:opacity-50"
-                >
-                  Cancel
-                </button>
+                        <p className="text-xs text-muted">
+                          Values in centimetres (cm). All fields are
+                          optional.
+                        </p>
+                      </div>
+                    </div>
 
-                <button
-                  type="submit"
-                  disabled={saving || !todayDate}
-                  className="rounded-xl bg-primary px-6 py-3 text-sm font-extrabold text-white shadow-lg shadow-primary/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {saving ? "Saving Progress..." : "✓ Save Progress"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {measurementFields.map(({ key, label }) => (
+                        <div key={key}>
+                          <label className="text-xs font-semibold text-muted">
+                            {label}
+                          </label>
+
+                          <input
+                            type="number"
+                            min="0.1"
+                            step="0.1"
+                            value={form.measurements[key]}
+                            onChange={(event) =>
+                              setForm((previous) => ({
+                                ...previous,
+                                measurements: {
+                                  ...previous.measurements,
+                                  [key]: event.target.value,
+                                },
+                              }))
+                            }
+                            placeholder="cm"
+                            className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-3 text-sm outline-none transition placeholder:text-muted/50 focus:border-primary focus:ring-2 focus:ring-primary/10"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+
+                  {/* NOTES */}
+
+                  <section className="border-t border-border pt-6">
+                    <div className="mb-4 flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/15 text-purple-400">
+                        <FiEdit3 size={18} />
+                      </div>
+
+                      <div>
+                        <h3 className="font-bold">Personal Notes</h3>
+
+                        <p className="text-xs text-muted">
+                          Add optional notes to this record.
+                        </p>
+                      </div>
+                    </div>
+
+                    <textarea
+                      rows={3}
+                      maxLength={500}
+                      value={form.notes}
+                      onChange={(event) =>
+                        setForm((previous) => ({
+                          ...previous,
+                          notes: event.target.value,
+                        }))
+                      }
+                      placeholder="Write your notes here..."
+                      className="w-full resize-y rounded-xl border border-border bg-background px-4 py-3 text-sm outline-none transition placeholder:text-muted/50 focus:border-primary focus:ring-2 focus:ring-primary/10"
+                    />
+
+                    <p className="mt-1 text-right text-xs text-muted">
+                      {form.notes.length}/500
+                    </p>
+                  </section>
+                </div>
+
+                {/* FOOTER */}
+
+                <div className="flex flex-col-reverse gap-3 border-t border-border bg-background/40 p-4 sm:flex-row sm:justify-end sm:px-7">
+                  <button
+                    type="button"
+                    onClick={handleCloseForm}
+                    disabled={saving}
+                    className="rounded-xl border border-border px-5 py-3 text-sm font-bold transition hover:border-primary hover:text-primary disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={saving || !todayDate}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-extrabold text-white shadow-lg shadow-primary/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {saving ? (
+                      <>
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                        Saving Progress...
+                      </>
+                    ) : (
+                      <>
+                        <FiSave />
+                        Save Progress
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </main>
   );
 }

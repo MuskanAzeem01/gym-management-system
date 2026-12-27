@@ -1,9 +1,9 @@
 
 @import "tailwindcss";
 
-/* =================================
-   GYMFLOW - DARK PREMIUM THEME
-================================= */
+/* =========================================
+   GYMFLOW — PREMIUM DARK MOTION SYSTEM
+========================================= */
 
 :root {
   --background: #15191F;
@@ -17,9 +17,10 @@
   --border: #363D47;
 
   --font-primary: var(--font-geist-sans);
-}
 
-/* Tailwind Theme Variables */
+  --primary-glow: rgba(244, 119, 56, 0.22);
+  --glass: rgba(32, 38, 46, 0.72);
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -35,7 +36,7 @@
   --font-mono: var(--font-geist-mono);
 }
 
-/* Global Reset */
+/* Reset */
 
 * {
   box-sizing: border-box;
@@ -43,6 +44,8 @@
 
 html {
   scroll-behavior: smooth;
+  scrollbar-color: var(--border) var(--background);
+  scrollbar-width: thin;
 }
 
 body {
@@ -51,9 +54,11 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-primary), Arial, Helvetica, sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Text Selection */
+/* Selection */
 
 ::selection {
   background: var(--primary);
@@ -71,15 +76,16 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 10px;
+  background: #454c56;
+  border-radius: 20px;
+  border: 2px solid var(--background);
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--primary);
 }
 
-/* Form Elements */
+/* Form elements */
 
 button,
 input,
@@ -92,16 +98,195 @@ button {
   cursor: pointer;
 }
 
-/* Links */
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* Links and images */
 
 a {
   color: inherit;
   text-decoration: none;
 }
 
-/* Responsive Images */
-
-img {
+img,
+video {
   max-width: 100%;
   display: block;
+}
+
+/* =========================================
+   GYMFLOW VISUAL EFFECTS
+========================================= */
+
+/* Subtle animated grid */
+
+.gymflow-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(to bottom, black, transparent 90%);
+}
+
+/* Ambient glow */
+
+.gymflow-glow {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 9999px;
+  background: var(--primary-glow);
+  filter: blur(100px);
+  will-change: transform;
+}
+
+/* Glass surfaces */
+
+.gymflow-glass {
+  background: var(--glass);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+/* Premium interactive card */
+
+.gymflow-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(
+    145deg,
+    rgba(39, 46, 56, 0.96),
+    rgba(29, 35, 43, 0.96)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  transition:
+    border-color 350ms ease,
+    background 350ms ease,
+    box-shadow 350ms ease;
+}
+
+.gymflow-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  background: radial-gradient(
+    500px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+    rgba(244, 119, 56, 0.12),
+    transparent 45%
+  );
+  transition: opacity 350ms ease;
+}
+
+.gymflow-card:hover {
+  border-color: rgba(244, 119, 56, 0.35);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.24);
+}
+
+.gymflow-card:hover::before {
+  opacity: 1;
+}
+
+/* Animated gradient text */
+
+.gymflow-gradient-text {
+  background: linear-gradient(
+    100deg,
+    #F47738 0%,
+    #ffbd91 35%,
+    #F47738 65%,
+    #ffe0c9 100%
+  );
+  background-size: 250% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: gymflow-gradient 7s linear infinite;
+}
+
+/* Light sweep */
+
+.gymflow-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.gymflow-shine::after {
+  content: "";
+  position: absolute;
+  inset: -100% -50%;
+  pointer-events: none;
+  transform: rotate(25deg) translateX(-120%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.075),
+    transparent
+  );
+  transition: transform 900ms ease;
+}
+
+.gymflow-shine:hover::after {
+  transform: rotate(25deg) translateX(120%);
+}
+
+/* Soft entrance animation */
+
+.gymflow-fade-up {
+  animation: gymflow-fade-up 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes gymflow-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gymflow-gradient {
+  to {
+    background-position: 250% center;
+  }
+}
+
+/* Focus accessibility */
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+
+/* Reduced motion accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Mobile optimization */
+
+@media (max-width: 640px) {
+  .gymflow-grid {
+    background-size: 34px 34px;
+  }
+}
+
+@media (hover: none) {
+  .gymflow-card:hover {
+    box-shadow: none;
+  }
 }

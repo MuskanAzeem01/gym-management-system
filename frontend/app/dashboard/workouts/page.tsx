@@ -1,8 +1,27 @@
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import {
+  FiActivity,
+  FiArrowLeft,
+  FiArrowUpRight,
+  FiCalendar,
+  FiCheckCircle,
+  FiClock,
+  FiEdit3,
+  FiInfo,
+  FiLayers,
+  FiRefreshCw,
+  FiTarget,
+  FiTrendingUp,
+  FiX,
+  FiZap,
+} from "react-icons/fi";
+
 import { ApiError } from "@/services/api";
 import {
   createWorkoutLog,
@@ -14,6 +33,10 @@ import {
   type Exercise,
 } from "@/services/workoutService";
 
+// ============================================
+// HELPERS
+// ============================================
+
 function getPlan(value: WorkoutPlan | string): WorkoutPlan | null {
   return typeof value === "string" ? null : value;
 }
@@ -23,26 +46,52 @@ function getExercise(value: Exercise | string): Exercise | null {
 }
 
 function formatDate(value: string) {
-  return new Date(value).toLocaleDateString(undefined, {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "—";
+
+  return date.toLocaleDateString(undefined, {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
 }
 
+function getStatusStyle(status: string) {
+  switch (status) {
+    case "active":
+      return "border-emerald-500/20 bg-emerald-500/10 text-emerald-400";
+    case "completed":
+      return "border-teal-500/20 bg-teal-500/10 text-teal-400";
+    default:
+      return "border-red-500/20 bg-red-500/10 text-red-400";
+  }
+}
+
+const cardAnimation = {
+  hidden: { opacity: 0, y: 18 },
+  visible: { opacity: 1, y: 0 },
+};
+
+// ============================================
+// MAIN PAGE
+// ============================================
+
 export default function MemberWorkoutsPage() {
   const router = useRouter();
+  const shouldReduceMotion = useReducedMotion();
 
   const [workouts, setWorkouts] = useState<WorkoutAssignment[]>([]);
   const [logs, setLogs] = useState<WorkoutLog[]>([]);
 
-  // Starts as true because data loads as soon as the page mounts.
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [saving, setSaving] = useState(false);
+
   const [selectedAssignment, setSelectedAssignment] =
     useState<WorkoutAssignment | null>(null);
+
   const [selectedExercise, setSelectedExercise] = useState("");
   const [setsCompleted, setSetsCompleted] = useState("3");
   const [repsCompleted, setRepsCompleted] = useState("10");
@@ -50,7 +99,14 @@ export default function MemberWorkoutsPage() {
   const [durationMinutes, setDurationMinutes] = useState("");
   const [notes, setNotes] = useState("");
 
-  // Fetches workouts and logs (used after saving a workout log).
+  const activeWorkouts = workouts.filter(
+    (item) => item.status === "active"
+  );
+
+  // ============================================
+  // DATA
+  // ============================================
+
   const fetchData = useCallback(async () => {
     try {
       const [workoutResponse, logResponse] = await Promise.all([
@@ -60,6 +116,7 @@ export default function MemberWorkoutsPage() {
 
       setWorkouts(workoutResponse.workouts);
       setLogs(logResponse.logs);
+      setError("");
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         router.replace("/login");
@@ -76,15 +133,12 @@ export default function MemberWorkoutsPage() {
     }
   }, [router]);
 
-  // Used after saving a workout log.
   const loadData = useCallback(async () => {
     setLoading(true);
     setError("");
-
     await fetchData();
   }, [fetchData]);
 
-  // Initial load when the page mounts.
   useEffect(() => {
     let active = true;
 
@@ -94,6 +148,7 @@ export default function MemberWorkoutsPage() {
           getMyWorkouts(),
           getMyWorkoutLogs(),
         ]);
+
         if (!active) return;
 
         setWorkouts(workoutResponse.workouts);
@@ -123,6 +178,20 @@ export default function MemberWorkoutsPage() {
     };
   }, [router]);
 
+  // ============================================
+  // WORKOUT LOGGING
+  // ============================================
+
+  const resetLogForm = () => {
+    setSelectedAssignment(null);
+    setSelectedExercise("");
+    setSetsCompleted("3");
+    setRepsCompleted("10");
+    setWeightUsed("");
+    setDurationMinutes("");
+    setNotes("");
+  };
+
   const handleLogWorkout = async (
     event: React.FormEvent<HTMLFormElement>
   ) => {
@@ -139,14 +208,19 @@ export default function MemberWorkoutsPage() {
     const duration =
       durationMinutes === "" ? undefined : Number(durationMinutes);
 
-    if (!Number.isInteger(sets) || sets < 1 ||
-        !Number.isInteger(reps) || reps < 1) {
+    if (
+      !Number.isInteger(sets) ||
+      sets < 1 ||
+      !Number.isInteger(reps) ||
+      reps < 1
+    ) {
       setError("Sets and reps must be positive whole numbers.");
       return;
     }
 
     if (
-      (weight !== undefined && (!Number.isFinite(weight) || weight < 0)) ||
+      (weight !== undefined &&
+        (!Number.isFinite(weight) || weight < 0)) ||
       (duration !== undefined &&
         (!Number.isInteger(duration) || duration < 1))
     ) {
@@ -170,222 +244,446 @@ export default function MemberWorkoutsPage() {
       });
 
       setSuccess("Workout logged successfully!");
-      setSelectedAssignment(null);
-      setSelectedExercise("");
-      setSetsCompleted("3");
-      setRepsCompleted("10");
-      setWeightUsed("");
-      setDurationMinutes("");
-      setNotes("");
+      resetLogForm();
 
       await loadData();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to save workout log."
+        err instanceof Error
+          ? err.message
+          : "Unable to save workout log."
       );
     } finally {
       setSaving(false);
     }
   };
 
+  const openLogForm = (assignment: WorkoutAssignment) => {
+    setSelectedAssignment(assignment);
+    setSelectedExercise("");
+    setError("");
+    setSuccess("");
+
+    setTimeout(() => {
+      document
+        .getElementById("workout-log-form")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 100);
+  };
+
+  // ============================================
+  // LOADING
+  // ============================================
+
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background text-foreground">
+      <main className="flex min-h-screen items-center justify-center bg-[#15191f] text-white">
         <div className="text-center">
-          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-border border-t-primary" />
-          <p className="mt-4 text-sm text-muted">Loading your workouts...</p>
+          <div className="relative mx-auto h-14 w-14">
+            <div className="absolute inset-0 animate-ping rounded-full bg-[#f47738]/20" />
+            <div className="absolute inset-1 animate-spin rounded-full border-2 border-[#363d47] border-t-[#f47738]" />
+            <FiActivity className="absolute inset-0 m-auto text-xl text-[#f47738]" />
+          </div>
+
+          <p className="mt-5 text-sm font-medium text-gray-400">
+            Preparing your workout space...
+          </p>
         </div>
       </main>
     );
   }
 
-  const activeWorkouts = workouts.filter(
-    (item) => item.status === "active"
-  );
+  // ============================================
+  // PAGE
+  // ============================================
 
   return (
-    <main className="min-h-screen bg-background px-4 py-7 text-foreground sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-5">
-          <div>
-            <p className="text-xs font-black tracking-[0.2em] text-primary">
-              GYMFLOW
-            </p>
-            <h1 className="mt-2 text-2xl font-black">My Workouts</h1>
-            <p className="mt-1 text-sm text-muted">
-              View your assigned plans and track your progress.
-            </p>
+    <main className="relative min-h-screen overflow-hidden bg-[#15191f] px-4 py-6 text-white sm:px-6 lg:px-8">
+      {/* Background effects */}
+      <div className="pointer-events-none absolute -left-40 top-20 h-96 w-96 rounded-full bg-[#f47738]/[0.07] blur-[120px]" />
+      <div className="pointer-events-none absolute -right-40 top-[550px] h-96 w-96 rounded-full bg-orange-500/[0.04] blur-[120px]" />
+
+      <div className="relative mx-auto max-w-7xl">
+        {/* HEADER */}
+        <motion.header
+          initial={shouldReduceMotion ? false : { opacity: 0, y: -15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="mb-8"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <Link
+              href="/dashboard"
+              className="group inline-flex items-center gap-2 rounded-xl border border-[#363d47] bg-[#252b33]/80 px-4 py-2.5 text-sm font-semibold text-gray-300 transition hover:border-[#f47738]/50 hover:text-[#f47738]"
+            >
+              <FiArrowLeft className="transition-transform group-hover:-translate-x-1" />
+              Dashboard
+            </Link>
+
+            <div className="flex items-center gap-2 rounded-full border border-[#f47738]/20 bg-[#f47738]/[0.08] px-3 py-2">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-[#f47738]" />
+              <span className="text-[10px] font-black tracking-[0.2em] text-[#f47738]">
+                GYMFLOW MEMBER
+              </span>
+            </div>
           </div>
 
-          <Link
-            href="/dashboard"
-            className="rounded-xl border border-border px-4 py-2 text-sm font-semibold transition hover:border-primary hover:text-primary"
-          >
-            ← Dashboard
-          </Link>
-        </header>
+          <div className="mt-8 grid items-center gap-6 lg:grid-cols-[1fr_auto]">
+            <div>
+              <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.24em] text-[#f47738]">
+                <FiZap />
+                Your training space
+              </p>
 
-        {error && (
-          <p role="alert" className="mt-5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400">
-            {error}
-          </p>
-        )}
+              <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">
+                My <span className="text-[#f47738]">Workouts</span>
+              </h1>
 
-        {success && (
-          <p role="status" className="mt-5 rounded-xl border border-green-500/30 bg-green-500/10 p-4 text-sm text-green-400">
-            {success}
-          </p>
-        )}
+              <p className="mt-3 max-w-xl text-sm leading-7 text-gray-400 sm:text-base">
+                Your assigned training plans, exercise details and workout
+                history — all in one place.
+              </p>
+            </div>
 
-        <section className="mt-8 grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-border bg-surface p-5">
-            <p className="text-sm text-muted">Total Assignments</p>
-            <p className="mt-2 text-3xl font-black">{workouts.length}</p>
+            <div className="hidden h-32 w-32 items-center justify-center rounded-[2rem] border border-[#f47738]/20 bg-gradient-to-br from-[#f47738]/15 to-transparent lg:flex">
+              <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-[#f47738]/10">
+                <FiActivity className="text-4xl text-[#f47738]" />
+              </div>
+            </div>
           </div>
-          <div className="rounded-2xl border border-border bg-surface p-5">
-            <p className="text-sm text-muted">Active Plans</p>
-            <p className="mt-2 text-3xl font-black text-primary">
-              {activeWorkouts.length}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-border bg-surface p-5">
-            <p className="text-sm text-muted">Workout Logs</p>
-            <p className="mt-2 text-3xl font-black text-teal-400">
-              {logs.length}
-            </p>
-          </div>
+        </motion.header>
+
+        {/* FEEDBACK */}
+        <AnimatePresence mode="wait">
+          {error && (
+            <motion.div
+              key="error"
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              role="alert"
+              className="mb-5 flex items-start gap-3 rounded-2xl border border-red-500/25 bg-red-500/[0.08] p-4 text-sm text-red-300"
+            >
+              <FiInfo className="mt-0.5 shrink-0 text-lg" />
+              <span className="flex-1">{error}</span>
+              <button
+                type="button"
+                onClick={() => setError("")}
+                aria-label="Dismiss error"
+                className="text-red-300/70 transition hover:text-red-200"
+              >
+                <FiX />
+              </button>
+            </motion.div>
+          )}
+
+          {success && (
+            <motion.div
+              key="success"
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              role="status"
+              className="mb-5 flex items-center gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.08] p-4 text-sm text-emerald-300"
+            >
+              <FiCheckCircle className="text-lg" />
+              <span className="flex-1">{success}</span>
+              <button
+                type="button"
+                onClick={() => setSuccess("")}
+                aria-label="Dismiss success message"
+                className="text-emerald-300/70 transition hover:text-emerald-200"
+              >
+                <FiX />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* STATS */}
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[
+            {
+              label: "Total Assignments",
+              value: workouts.length,
+              icon: FiLayers,
+              detail: "All assigned plans",
+              color: "text-blue-400",
+              background: "bg-blue-400/10",
+            },
+            {
+              label: "Active Plans",
+              value: activeWorkouts.length,
+              icon: FiTarget,
+              detail: "Currently available",
+              color: "text-[#f47738]",
+              background: "bg-[#f47738]/10",
+            },
+            {
+              label: "Workout Logs",
+              value: logs.length,
+              icon: FiTrendingUp,
+              detail: "Recorded sessions",
+              color: "text-teal-400",
+              background: "bg-teal-400/10",
+            },
+          ].map((stat, index) => {
+            const Icon = stat.icon;
+
+            return (
+              <motion.div
+                key={stat.label}
+                variants={cardAnimation}
+                initial="hidden"
+                animate="visible"
+                transition={{
+                  duration: shouldReduceMotion ? 0 : 0.45,
+                  delay: shouldReduceMotion ? 0 : index * 0.08,
+                }}
+                className="group relative overflow-hidden rounded-2xl border border-[#363d47] bg-[#252b33]/80 p-5 transition duration-300 hover:-translate-y-1 hover:border-[#f47738]/30"
+              >
+                <div className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/[0.02] blur-2xl transition group-hover:bg-[#f47738]/[0.06]" />
+
+                <div className="relative flex items-start justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-400">
+                      {stat.label}
+                    </p>
+
+                    <p className="mt-3 text-3xl font-black tracking-tight">
+                      {stat.value}
+                    </p>
+
+                    <p className="mt-2 text-xs text-gray-500">
+                      {stat.detail}
+                    </p>
+                  </div>
+
+                  <div className={`rounded-xl p-3 ${stat.background} ${stat.color}`}>
+                    <Icon className="text-xl" />
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
         </section>
 
-        <section className="mt-9">
-          <div className="mb-5">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
-              Training schedule
-            </p>
-            <h2 className="mt-2 text-xl font-bold">Assigned Workout Plans</h2>
+        {/* ASSIGNED PLANS */}
+        <section className="mt-12">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#f47738]">
+                Training schedule
+              </p>
+
+              <h2 className="mt-2 text-2xl font-black">
+                Assigned Workout Plans
+              </h2>
+
+              <p className="mt-2 text-sm text-gray-500">
+                Explore the plans assigned to your account.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[#363d47] bg-[#252b33] px-3 py-2 text-xs font-semibold text-gray-400">
+              {workouts.length} {workouts.length === 1 ? "PLAN" : "PLANS"}
+            </div>
           </div>
 
           {workouts.length === 0 ? (
-            <div className="rounded-2xl border border-border bg-surface p-10 text-center">
-              <p className="text-4xl">🏋️</p>
-              <h3 className="mt-4 text-lg font-bold">No workouts assigned</h3>
-              <p className="mt-2 text-sm text-muted">
-                Your assigned workout plans will appear here.
+            <div className="rounded-3xl border border-dashed border-[#363d47] bg-[#252b33]/60 px-6 py-14 text-center">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#f47738]/10">
+                <FiActivity className="text-3xl text-[#f47738]" />
+              </div>
+
+              <h3 className="mt-5 text-lg font-bold">
+                No workouts assigned yet
+              </h3>
+
+              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-gray-500">
+                Your trainer&apos;s assigned workout plans will appear here
+                when they become available.
               </p>
             </div>
           ) : (
-            <div className="grid gap-5 lg:grid-cols-2">
-              {workouts.map((assignment) => {
+            <div className="grid gap-5 xl:grid-cols-2">
+              {workouts.map((assignment, index) => {
                 const plan = getPlan(assignment.workoutPlan);
 
                 return (
-                  <article
+                  <motion.article
                     key={assignment._id}
-                    className="rounded-2xl border border-border bg-surface p-5"
+                    initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.45,
+                      delay: shouldReduceMotion ? 0 : index * 0.06,
+                    }}
+                    className="group overflow-hidden rounded-3xl border border-[#363d47] bg-[#252b33]/90 transition duration-300 hover:border-[#f47738]/35"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <h3 className="text-lg font-bold">
-                          {plan?.name || "Workout Plan"}
-                        </h3>
-                        <p className="mt-1 text-sm text-muted">
-                          {plan?.description || "No description available."}
-                        </p>
+                    {/* Plan heading */}
+                    <div className="relative overflow-hidden border-b border-[#363d47] p-5 sm:p-6">
+                      <div className="absolute -right-10 -top-16 h-40 w-40 rounded-full bg-[#f47738]/[0.06] blur-3xl transition group-hover:bg-[#f47738]/10" />
+
+                      <div className="relative flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="mb-3 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-[#f47738]">
+                            <FiActivity />
+                            Training plan
+                          </div>
+
+                          <h3 className="text-xl font-black">
+                            {plan?.name || "Workout Plan"}
+                          </h3>
+
+                          <p className="mt-2 text-sm leading-6 text-gray-400">
+                            {plan?.description || "No description available."}
+                          </p>
+                        </div>
+
+                        <span
+                          className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold capitalize ${getStatusStyle(assignment.status)}`}
+                        >
+                          {assignment.status}
+                        </span>
                       </div>
 
-                      <span className={`rounded-full px-3 py-1 text-xs font-bold capitalize ${
-                        assignment.status === "active"
-                          ? "bg-green-500/10 text-green-400"
-                          : assignment.status === "completed"
-                            ? "bg-teal-500/10 text-teal-400"
-                            : "bg-red-500/10 text-red-400"
-                      }`}>
-                        {assignment.status}
-                      </span>
+                      <div className="relative mt-5 grid grid-cols-2 gap-3">
+                        <div className="rounded-xl border border-[#363d47] bg-[#15191f]/70 p-3">
+                          <div className="flex items-center gap-2 text-xs text-gray-500">
+                            <FiTarget className="text-[#f47738]" />
+                            Difficulty
+                          </div>
+
+                          <p className="mt-2 text-sm font-bold capitalize text-gray-200">
+                            {plan?.difficulty || "N/A"}
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl border border-[#363d47] bg-[#15191f]/70 p-3">
+                          <div className="flex items-center gap-2 text-xs text-gray-500">
+                            <FiCalendar className="text-[#f47738]" />
+                            Plan duration
+                          </div>
+
+                          <p className="mt-2 text-sm font-bold text-gray-200">
+                            {plan?.durationWeeks ?? "N/A"} weeks
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl border border-[#363d47] bg-[#15191f]/70 p-3">
+                          <div className="flex items-center gap-2 text-xs text-gray-500">
+                            <FiCalendar className="text-emerald-400" />
+                            Start date
+                          </div>
+
+                          <p className="mt-2 text-sm font-bold text-gray-200">
+                            {formatDate(assignment.startDate)}
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl border border-[#363d47] bg-[#15191f]/70 p-3">
+                          <div className="flex items-center gap-2 text-xs text-gray-500">
+                            <FiCalendar className="text-teal-400" />
+                            End date
+                          </div>
+
+                          <p className="mt-2 text-sm font-bold text-gray-200">
+                            {assignment.endDate
+                              ? formatDate(assignment.endDate)
+                              : "Not specified"}
+                          </p>
+                        </div>
+                      </div>
+
+                      {assignment.notes && (
+                        <div className="relative mt-4 flex gap-2 rounded-xl border border-[#f47738]/15 bg-[#f47738]/[0.06] p-3 text-sm text-gray-300">
+                          <FiInfo className="mt-0.5 shrink-0 text-[#f47738]" />
+                          <p>{assignment.notes}</p>
+                        </div>
+                      )}
                     </div>
 
-                    <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
-                      <div className="rounded-xl bg-background p-3">
-                        <p className="text-xs text-muted">Difficulty</p>
-                        <p className="mt-1 font-semibold">
-                          {plan?.difficulty || "N/A"}
-                        </p>
-                      </div>
-                      <div className="rounded-xl bg-background p-3">
-                        <p className="text-xs text-muted">Duration</p>
-                        <p className="mt-1 font-semibold">
-                          {plan?.durationWeeks ?? "N/A"} weeks
-                        </p>
-                      </div>
-                      <div className="rounded-xl bg-background p-3">
-                        <p className="text-xs text-muted">Start Date</p>
-                        <p className="mt-1 font-semibold">
-                          {formatDate(assignment.startDate)}
-                        </p>
-                      </div>
-                      <div className="rounded-xl bg-background p-3">
-                        <p className="text-xs text-muted">End Date</p>
-                        <p className="mt-1 font-semibold">
-                          {assignment.endDate
-                            ? formatDate(assignment.endDate)
-                            : "Not specified"}
-                        </p>
-                      </div>
-                    </div>
+                    {/* Exercises */}
+                    <div className="p-5 sm:p-6">
+                      <div className="mb-4 flex items-center justify-between gap-3">
+                        <h4 className="flex items-center gap-2 font-bold">
+                          <FiActivity className="text-[#f47738]" />
+                          Exercises
+                        </h4>
 
-                    {assignment.notes && (
-                      <p className="mt-4 text-sm text-muted">
-                        Note: {assignment.notes}
-                      </p>
-                    )}
-
-                    <div className="mt-5 border-t border-border pt-4">
-                      <h4 className="font-bold">Exercises</h4>
+                        <span className="rounded-lg bg-[#15191f] px-2.5 py-1 text-xs text-gray-400">
+                          {plan?.exercises?.length || 0} exercises
+                        </span>
+                      </div>
 
                       {!plan?.exercises?.length ? (
-                        <p className="mt-3 text-sm text-muted">
+                        <div className="rounded-xl border border-dashed border-[#363d47] bg-[#15191f]/60 p-5 text-center text-sm text-gray-500">
                           Exercise details are unavailable.
-                        </p>
+                        </div>
                       ) : (
-                        <div className="mt-3 space-y-3">
-                          {plan.exercises.map((item, index) => {
+                        <div className="space-y-3">
+                          {plan.exercises.map((item, exerciseIndex) => {
                             const exercise = getExercise(item.exercise);
 
                             return (
                               <div
-                                key={`${assignment._id}-${index}`}
-                                className="rounded-xl border border-border bg-background p-4"
+                                key={`${assignment._id}-${exerciseIndex}`}
+                                className="rounded-2xl border border-[#363d47] bg-[#15191f]/70 p-4 transition hover:border-[#f47738]/25"
                               >
-                                <div className="flex flex-wrap justify-between gap-2">
-                                  <p className="font-semibold">
-                                    {exercise?.name || "Exercise"}
-                                  </p>
-                                  <span className="text-xs text-primary">
-                                    {exercise?.muscleGroup || ""}
-                                  </span>
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div>
+                                    <p className="font-bold text-gray-100">
+                                      {exercise?.name || "Exercise"}
+                                    </p>
+
+                                    {exercise?.muscleGroup && (
+                                      <p className="mt-1 text-xs font-medium text-[#f47738]">
+                                        {exercise.muscleGroup}
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  <div className="rounded-lg bg-[#f47738]/10 px-3 py-1.5 text-xs font-bold text-[#f47738]">
+                                    {item.sets} sets × {item.reps} reps
+                                  </div>
                                 </div>
 
-                                <p className="mt-2 text-sm text-muted">
-                                  {item.sets} sets × {item.reps} reps
-                                  {" · "}
+                                <div className="mt-3 flex items-center gap-2 text-xs text-gray-500">
+                                  <FiClock />
                                   {item.restSeconds ?? 60}s rest
-                                </p>
+                                </div>
 
                                 {exercise?.description && (
-                                  <p className="mt-2 text-sm text-muted">
+                                  <p className="mt-3 text-sm leading-6 text-gray-400">
                                     {exercise.description}
                                   </p>
                                 )}
 
                                 {exercise?.instructions?.length ? (
-                                  <ul className="mt-3 list-inside list-disc space-y-1 text-sm text-muted">
-                                    {exercise.instructions.map((instruction, i) => (
-                                      <li key={i}>{instruction}</li>
-                                    ))}
-                                  </ul>
+                                  <div className="mt-4 rounded-xl bg-[#252b33]/70 p-3">
+                                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                                      Instructions
+                                    </p>
+
+                                    <ul className="space-y-2">
+                                      {exercise.instructions.map(
+                                        (instruction, i) => (
+                                          <li
+                                            key={i}
+                                            className="flex gap-2 text-xs leading-5 text-gray-400"
+                                          >
+                                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#f47738]" />
+                                            {instruction}
+                                          </li>
+                                        )
+                                      )}
+                                    </ul>
+                                  </div>
                                 ) : null}
 
                                 {item.notes && (
-                                  <p className="mt-2 text-xs text-primary">
+                                  <p className="mt-3 border-t border-[#363d47] pt-3 text-xs text-[#f47738]">
                                     Plan note: {item.notes}
                                   </p>
                                 )}
@@ -394,204 +692,314 @@ export default function MemberWorkoutsPage() {
                           })}
                         </div>
                       )}
-                    </div>
 
-                    {assignment.status === "active" && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedAssignment(assignment);
-                          setSelectedExercise("");
-                          setError("");
-                          setSuccess("");
-                        }}
-                        className="mt-5 w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white transition hover:brightness-110"
-                      >
-                        Log This Workout
-                      </button>
-                    )}
-                  </article>
+                      {assignment.status === "active" && (
+                        <button
+                          type="button"
+                          onClick={() => openLogForm(assignment)}
+                          className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#f47738] px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-[#f47738]/10 transition hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0"
+                        >
+                          <FiEdit3 />
+                          Log This Workout
+                          <FiArrowUpRight />
+                        </button>
+                      )}
+                    </div>
+                  </motion.article>
                 );
               })}
             </div>
           )}
         </section>
 
-        {selectedAssignment && (
-          <section className="mt-9 rounded-2xl border border-primary/30 bg-surface p-5 sm:p-7">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
-                  Workout tracker
-                </p>
-                <h2 className="mt-2 text-xl font-bold">Log Completed Exercise</h2>
+        {/* WORKOUT LOG FORM */}
+        <AnimatePresence>
+          {selectedAssignment && (
+            <motion.section
+              id="workout-log-form"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 15 }}
+              transition={{ duration: 0.3 }}
+              className="mt-12 scroll-mt-8 overflow-hidden rounded-3xl border border-[#f47738]/30 bg-[#252b33] shadow-2xl shadow-black/20"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#363d47] bg-gradient-to-r from-[#f47738]/10 to-transparent p-5 sm:p-6">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#f47738]">
+                    Workout tracker
+                  </p>
+
+                  <h2 className="mt-2 text-xl font-black">
+                    Log Completed Exercise
+                  </h2>
+
+                  <p className="mt-1 text-sm text-gray-400">
+                    {getPlan(selectedAssignment.workoutPlan)?.name ||
+                      "Selected workout plan"}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={resetLogForm}
+                  className="flex items-center gap-2 rounded-xl border border-[#363d47] px-3 py-2 text-sm font-semibold text-gray-400 transition hover:border-red-400/30 hover:text-red-400"
+                >
+                  <FiX />
+                  Cancel
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setSelectedAssignment(null)}
-                className="rounded-lg border border-border px-3 py-2 text-sm text-muted hover:text-foreground"
+              <form
+                onSubmit={handleLogWorkout}
+                className="grid gap-5 p-5 sm:grid-cols-2 sm:p-7"
               >
-                Cancel
-              </button>
+                <label className="text-sm font-semibold sm:col-span-2">
+                  <span className="mb-2 block text-gray-300">Exercise</span>
+
+                  <select
+                    required
+                    value={selectedExercise}
+                    onChange={(event) =>
+                      setSelectedExercise(event.target.value)
+                    }
+                    className="w-full rounded-xl border border-[#363d47] bg-[#15191f] px-4 py-3.5 text-sm text-white outline-none transition focus:border-[#f47738] focus:ring-2 focus:ring-[#f47738]/10"
+                  >
+                    <option value="">Select exercise</option>
+
+                    {getPlan(selectedAssignment.workoutPlan)?.exercises.map(
+                      (item, index) => {
+                        const exercise = getExercise(item.exercise);
+
+                        return exercise ? (
+                          <option
+                            key={`${exercise._id}-${index}`}
+                            value={exercise._id}
+                          >
+                            {exercise.name}
+                          </option>
+                        ) : null;
+                      }
+                    )}
+                  </select>
+                </label>
+
+                <label className="text-sm font-semibold">
+                  <span className="mb-2 block text-gray-300">
+                    Sets Completed
+                  </span>
+
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={setsCompleted}
+                    onChange={(event) =>
+                      setSetsCompleted(event.target.value)
+                    }
+                    className="w-full rounded-xl border border-[#363d47] bg-[#15191f] px-4 py-3.5 text-sm text-white outline-none transition focus:border-[#f47738] focus:ring-2 focus:ring-[#f47738]/10"
+                  />
+                </label>
+
+                <label className="text-sm font-semibold">
+                  <span className="mb-2 block text-gray-300">
+                    Reps Completed
+                  </span>
+
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={repsCompleted}
+                    onChange={(event) =>
+                      setRepsCompleted(event.target.value)
+                    }
+                    className="w-full rounded-xl border border-[#363d47] bg-[#15191f] px-4 py-3.5 text-sm text-white outline-none transition focus:border-[#f47738] focus:ring-2 focus:ring-[#f47738]/10"
+                  />
+                </label>
+
+                <label className="text-sm font-semibold">
+                  <span className="mb-2 block text-gray-300">
+                    Weight Used{" "}
+                    <span className="text-gray-500">(optional)</span>
+                  </span>
+
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={weightUsed}
+                    onChange={(event) => setWeightUsed(event.target.value)}
+                    placeholder="Enter weight"
+                    className="w-full rounded-xl border border-[#363d47] bg-[#15191f] px-4 py-3.5 text-sm text-white outline-none transition placeholder:text-gray-600 focus:border-[#f47738] focus:ring-2 focus:ring-[#f47738]/10"
+                  />
+                </label>
+
+                <label className="text-sm font-semibold">
+                  <span className="mb-2 block text-gray-300">
+                    Duration in Minutes{" "}
+                    <span className="text-gray-500">(optional)</span>
+                  </span>
+
+                  <input
+                    type="number"
+                    min="1"
+                    value={durationMinutes}
+                    onChange={(event) =>
+                      setDurationMinutes(event.target.value)
+                    }
+                    placeholder="Enter duration"
+                    className="w-full rounded-xl border border-[#363d47] bg-[#15191f] px-4 py-3.5 text-sm text-white outline-none transition placeholder:text-gray-600 focus:border-[#f47738] focus:ring-2 focus:ring-[#f47738]/10"
+                  />
+                </label>
+
+                <label className="text-sm font-semibold sm:col-span-2">
+                  <span className="mb-2 block text-gray-300">
+                    Notes <span className="text-gray-500">(optional)</span>
+                  </span>
+
+                  <textarea
+                    rows={4}
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    placeholder="Add notes about this workout..."
+                    className="w-full resize-y rounded-xl border border-[#363d47] bg-[#15191f] px-4 py-3.5 text-sm text-white outline-none transition placeholder:text-gray-600 focus:border-[#f47738] focus:ring-2 focus:ring-[#f47738]/10"
+                  />
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-[#f47738] px-5 py-3.5 text-sm font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-2"
+                >
+                  {saving ? (
+                    <>
+                      <FiRefreshCw className="animate-spin" />
+                      Saving Workout...
+                    </>
+                  ) : (
+                    <>
+                      <FiCheckCircle />
+                      Save Workout Log
+                    </>
+                  )}
+                </button>
+              </form>
+            </motion.section>
+          )}
+        </AnimatePresence>
+
+        {/* WORKOUT HISTORY */}
+        <section className="mt-12">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-teal-400">
+                Your activity
+              </p>
+
+              <h2 className="mt-2 text-2xl font-black">
+                Workout History
+              </h2>
+
+              <p className="mt-2 text-sm text-gray-500">
+                Your previously recorded exercise sessions.
+              </p>
             </div>
 
-            <form onSubmit={handleLogWorkout} className="mt-6 grid gap-4 sm:grid-cols-2">
-              <label className="text-sm font-semibold sm:col-span-2">
-                Exercise
-                <select
-                  required
-                  value={selectedExercise}
-                  onChange={(event) => setSelectedExercise(event.target.value)}
-                  className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-foreground"
-                >
-                  <option value="">Select exercise</option>
-                  {getPlan(selectedAssignment.workoutPlan)?.exercises.map(
-                    (item, index) => {
-                      const exercise = getExercise(item.exercise);
-                      return exercise ? (
-                        <option key={`${exercise._id}-${index}`} value={exercise._id}>
-                          {exercise.name}
-                        </option>
-                      ) : null;
-                    }
-                  )}
-                </select>
-              </label>
-
-              <label className="text-sm font-semibold">
-                Sets Completed
-                <input
-                  type="number"
-                  min="1"
-                  required
-                  value={setsCompleted}
-                  onChange={(event) => setSetsCompleted(event.target.value)}
-                  className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3"
-                />
-              </label>
-
-              <label className="text-sm font-semibold">
-                Reps Completed
-                <input
-                  type="number"
-                  min="1"
-                  required
-                  value={repsCompleted}
-                  onChange={(event) => setRepsCompleted(event.target.value)}
-                  className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3"
-                />
-              </label>
-
-              <label className="text-sm font-semibold">
-                Weight Used (optional)
-                <input
-                  type="number"
-                  min="0"
-                  step="0.5"
-                  value={weightUsed}
-                  onChange={(event) => setWeightUsed(event.target.value)}
-                  placeholder="e.g. 10"
-                  className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3"
-                />
-              </label>
-
-              <label className="text-sm font-semibold">
-                Duration in Minutes (optional)
-                <input
-                  type="number"
-                  min="1"
-                  value={durationMinutes}
-                  onChange={(event) => setDurationMinutes(event.target.value)}
-                  placeholder="e.g. 30"
-                  className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3"
-                />
-              </label>
-
-              <label className="text-sm font-semibold sm:col-span-2">
-                Notes (optional)
-                <textarea
-                  rows={3}
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Add your workout notes..."
-                  className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3"
-                />
-              </label>
-
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white transition hover:brightness-110 disabled:opacity-50 sm:col-span-2"
-              >
-                {saving ? "Saving..." : "Save Workout Log"}
-              </button>
-            </form>
-          </section>
-        )}
-
-        <section className="mt-10">
-          <div className="mb-5">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal-400">
-              Your activity
-            </p>
-            <h2 className="mt-2 text-xl font-bold">Workout History</h2>
+            <div className="rounded-xl border border-[#363d47] bg-[#252b33] px-3 py-2 text-xs font-semibold text-gray-400">
+              {logs.length} RECORDS
+            </div>
           </div>
 
           {logs.length === 0 ? (
-            <div className="rounded-2xl border border-border bg-surface p-8 text-center">
-              <p className="text-sm text-muted">
-                No workout logs yet. Your completed exercise records will appear here.
+            <div className="rounded-3xl border border-dashed border-[#363d47] bg-[#252b33]/60 px-6 py-12 text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-400/10">
+                <FiTrendingUp className="text-2xl text-teal-400" />
+              </div>
+
+              <h3 className="mt-4 font-bold">No workout logs yet</h3>
+
+              <p className="mt-2 text-sm text-gray-500">
+                Your recorded exercise sessions will appear here.
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
-              <table className="w-full min-w-[650px] text-left text-sm">
-                <thead className="border-b border-border bg-background text-muted">
-                  <tr>
-                    <th className="p-4">Exercise</th>
-                    <th className="p-4">Sets</th>
-                    <th className="p-4">Reps</th>
-                    <th className="p-4">Weight</th>
-                    <th className="p-4">Duration</th>
-                    <th className="p-4">Date</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {logs.map((log) => {
-                    const exercise = getExercise(log.exercise);
+            <div className="overflow-hidden rounded-2xl border border-[#363d47] bg-[#252b33]/90">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px] text-left text-sm">
+                  <thead className="border-b border-[#363d47] bg-[#15191f]/80 text-xs uppercase tracking-wider text-gray-500">
+                    <tr>
+                      <th className="px-5 py-4 font-bold">Exercise</th>
+                      <th className="px-5 py-4 font-bold">Sets</th>
+                      <th className="px-5 py-4 font-bold">Reps</th>
+                      <th className="px-5 py-4 font-bold">Weight</th>
+                      <th className="px-5 py-4 font-bold">Duration</th>
+                      <th className="px-5 py-4 font-bold">Date</th>
+                    </tr>
+                  </thead>
 
-                    return (
-                      <tr key={log._id} className="border-b border-border last:border-0">
-                        <td className="p-4 font-semibold">
-                          {exercise?.name || "Exercise"}
-                        </td>
-                        <td className="p-4">{log.setsCompleted}</td>
-                        <td className="p-4">{log.repsCompleted}</td>
-                        <td className="p-4">
-                          {log.weightUsed !== undefined
-                            ? `${log.weightUsed}`
-                            : "—"}
-                        </td>
-                        <td className="p-4">
-                          {log.durationMinutes !== undefined
-                            ? `${log.durationMinutes} min`
-                            : "—"}
-                        </td>
-                        <td className="p-4 text-muted">
-                          {formatDate(log.workoutDate)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                  <tbody>
+                    {logs.map((log) => {
+                      const exercise = getExercise(log.exercise);
+
+                      return (
+                        <tr
+                          key={log._id}
+                          className="border-b border-[#363d47]/70 transition last:border-0 hover:bg-white/[0.02]"
+                        >
+                          <td className="px-5 py-4">
+                            <div className="flex items-center gap-3">
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f47738]/10 text-[#f47738]">
+                                <FiActivity />
+                              </div>
+
+                              <span className="font-semibold text-gray-200">
+                                {exercise?.name || "Exercise"}
+                              </span>
+                            </div>
+                          </td>
+
+                          <td className="px-5 py-4 text-gray-300">
+                            {log.setsCompleted}
+                          </td>
+
+                          <td className="px-5 py-4 text-gray-300">
+                            {log.repsCompleted}
+                          </td>
+
+                          <td className="px-5 py-4 text-gray-300">
+                            {log.weightUsed !== undefined
+                              ? log.weightUsed
+                              : "—"}
+                          </td>
+
+                          <td className="px-5 py-4 text-gray-300">
+                            {log.durationMinutes !== undefined
+                              ? `${log.durationMinutes} min`
+                              : "—"}
+                          </td>
+
+                          <td className="whitespace-nowrap px-5 py-4 text-gray-400">
+                            {formatDate(log.workoutDate)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </section>
 
-        <footer className="py-8 text-center text-xs text-muted">
-          © {new Date().getFullYear()} GYMFLOW. Member Portal.
+        {/* FOOTER */}
+        <footer className="mt-12 border-t border-[#363d47] py-7 text-center">
+          <p className="text-xs font-semibold tracking-wider text-gray-600">
+            © {new Date().getFullYear()} GYMFLOW
+          </p>
+
+          <p className="mt-2 text-xs text-gray-600">
+            Member Portal · Your training, organized.
+          </p>
         </footer>
       </div>
     </main>
