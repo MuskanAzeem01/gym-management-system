@@ -1,6 +1,4 @@
-
 const express = require("express");
-
 const router = express.Router();
 
 const { protect, authorize } = require("../middleware/authMiddleware");
@@ -10,23 +8,25 @@ const {
     getAllTrainers,
     getTrainerById,
     updateTrainer,
-    deleteTrainer
+    deleteTrainer,
+    verifyTrainer
 } = require("../controllers/trainerController");
 
 router.use(protect, authorize("admin"));
 
-// Create Trainer
 router.post("/", createTrainer);
 
-// Get All Trainers
 router.get("/", getAllTrainers);
 
-// Get Trainer By ID
 router.get("/:id", getTrainerById);
 
-// Update Trainer
+// Admin-only verification
+router.patch("/:id/verify", verifyTrainer);
+
+router.get("/:id", getTrainerById);
+
 router.put("/:id", updateTrainer);
 
-// Delete Trainer
 router.delete("/:id", deleteTrainer);
+
 module.exports = router;

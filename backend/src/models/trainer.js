@@ -59,6 +59,11 @@ const trainerSchema = new mongoose.Schema(
             enum: ["Active", "Inactive"],
             default: "Active"
         },
+        // Admin Approval
+isVerified: {
+    type: Boolean,
+    default: false
+},
 
         availableDays: {
             type: [String],

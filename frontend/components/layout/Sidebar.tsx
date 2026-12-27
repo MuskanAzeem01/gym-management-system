@@ -65,10 +65,10 @@ export default function Sidebar({
 
   // Determine current user role
   const fallbackRole = pathname.startsWith("/member-")
-    ? "member"
-    : pathname.startsWith("/trainer")
-      ? "trainer"
-      : "admin";
+  ? "member"
+  : pathname === "/trainer" || pathname.startsWith("/trainer/")
+    ? "trainer"
+    : "admin";
 
   const role = (user?.role || fallbackRole).toLowerCase();
 

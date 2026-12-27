@@ -186,7 +186,6 @@ export const getMemberActivity = async (
   );
 };
 
-
 // ================================
 // TRAINER MANAGEMENT
 // ================================
@@ -204,6 +203,10 @@ export interface AdminTrainer {
 
   isActive: boolean;
   isEmailVerified: boolean;
+
+  // Separate admin approval status
+  isVerified: boolean;
+
   accountExists: boolean;
   profileExists: boolean;
 
@@ -281,6 +284,10 @@ export interface VerifyTrainerEmailResponse {
   };
 }
 
+// ================================
+// TRAINER EMAIL VERIFICATION
+// ================================
+
 export async function createTrainer(
   payload: CreateTrainerPayload
 ): Promise<CreateTrainerResponse> {
@@ -308,7 +315,41 @@ export async function verifyTrainerEmailByAdmin(
     }
   );
 }
-// Update Trainer Profile
+
+// ================================
+// TRAINER ADMIN APPROVAL
+// ================================
+
+export interface TrainerApprovalResponse {
+  success: boolean;
+  message: string;
+  trainer: {
+    userId: string;
+    profileId: string;
+    isEmailVerified: boolean;
+    isVerified: boolean;
+    isActive: boolean;
+    status: "Active" | "Inactive";
+  };
+}
+
+export async function setTrainerApproval(
+  userId: string,
+  isVerified: boolean
+): Promise<TrainerApprovalResponse> {
+  return apiRequest<TrainerApprovalResponse>(
+    `/admin/trainers/${encodeURIComponent(userId)}/approval`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ isVerified }),
+    }
+  );
+}
+
+// ================================
+// UPDATE TRAINER PROFILE
+// ================================
+
 export interface UpdateTrainerPayload {
   fullName?: string;
   phone?: string;
@@ -332,7 +373,6 @@ export interface TrainerMutationResponse {
   profile?: Partial<AdminTrainer>;
 }
 
-// Edit Trainer
 export async function updateTrainer(
   trainerId: string,
   payload: UpdateTrainerPayload
@@ -346,7 +386,10 @@ export async function updateTrainer(
   );
 }
 
-// Deactivate Trainer
+// ================================
+// DEACTIVATE TRAINER
+// ================================
+
 export async function deactivateTrainer(
   trainerId: string
 ): Promise<TrainerMutationResponse> {
