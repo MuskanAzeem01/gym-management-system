@@ -22,6 +22,9 @@ import {
   FiTarget,
   FiAward,
   FiPlay,
+  FiLogOut,
+  FiChevronDown,
+  FiUser,
 } from "react-icons/fi";
 
 const API_URL =
@@ -71,6 +74,19 @@ interface HomeData {
   };
 }
 
+interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: "admin" | "trainer" | "member" | string;
+}
+
+interface MemberMembership {
+  _id: string;
+  status: "Active" | "Expired" | "Cancelled";
+  endDate: string;
+}
+
 const emptyData: HomeData = {
   trainers: [],
   plans: [],
@@ -88,6 +104,14 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [error, setError] = useState("");
+
+  // Authentication and profile state
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [hasActiveMembership, setHasActiveMembership] = useState(false);
 
   // Contact form state
   const [contactLoading, setContactLoading] = useState(false);
@@ -150,7 +174,9 @@ export default function HomePage() {
           setError("Live gym data is temporarily unavailable.");
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     };
 
@@ -159,10 +185,88 @@ export default function HomePage() {
     return () => {
       active = false;
     };
-  },
-   []);
+  }, []);
+
+  // Verify logged-in user and membership from backend
+  useEffect(() => {
+    let active = true;
+
+    const loadUserProfile = async () => {
+      try {
+        setProfileLoading(true);
+        setAuthError("");
+
+        const response = await api.get("/auth/me");
+        const authenticatedUser: AuthUser | undefined =
+          response.data?.user;
+
+        if (!authenticatedUser?.id || !authenticatedUser?.role) {
+          throw new Error("Invalid authentication response.");
+        }
+
+        if (!active) return;
+
+        setUser(authenticatedUser);
+
+        // Admin and trainer do not require member membership verification.
+        if (authenticatedUser.role !== "member") {
+          setHasActiveMembership(false);
+          return;
+        }
+
+        // A member must have an active, non-expired membership.
+        try {
+          const membershipResponse = await api.get(
+            `/memberships/member/${authenticatedUser.id}`
+          );
+
+          const memberships: MemberMembership[] =
+            membershipResponse.data?.memberships || [];
+
+          const currentDate = new Date();
+
+          const activeMembership = memberships.some((membership) => {
+            if (membership.status !== "Active" || !membership.endDate) {
+              return false;
+            }
+
+            const endDate = new Date(membership.endDate);
+
+            return (
+              !Number.isNaN(endDate.getTime()) &&
+              endDate > currentDate
+            );
+          });
+
+          if (active) {
+            setHasActiveMembership(activeMembership);
+          }
+        } catch {
+          // Fail closed if membership verification fails.
+          if (active) {
+            setHasActiveMembership(false);
+          }
+        }
+      } catch {
+        if (active) {
+          setUser(null);
+          setHasActiveMembership(false);
+        }
+      } finally {
+        if (active) {
+          setProfileLoading(false);
+        }
+      }
+    };
+
+    loadUserProfile();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Reveal sections smoothly as the visitor scrolls.
-  // Re-run after homepage API data finishes loading.
   useEffect(() => {
     const elements = document.querySelectorAll(".reveal");
 
@@ -190,8 +294,55 @@ export default function HomePage() {
     return () => observer.disconnect();
   }, [loading, data.trainers, data.plans, data.classes]);
 
-
   const closeMenu = () => setMenuOpen(false);
+
+  // Role-based dashboard destination
+  const getProfileLink = () => {
+    if (!user) return "/login";
+
+    switch (user.role) {
+      case "admin":
+        return "/admin/dashboard";
+
+      case "trainer":
+        return "/trainer";
+
+      case "member":
+        return hasActiveMembership ? "/dashboard" : "#plans";
+
+      default:
+        return "/";
+    }
+  };
+
+  // Secure backend logout
+  const handleLogout = async () => {
+    if (loggingOut) return;
+
+    try {
+      setLoggingOut(true);
+      setAuthError("");
+
+      await api.post("/auth/logout");
+
+      setUser(null);
+      setHasActiveMembership(false);
+      setProfileMenuOpen(false);
+      setMenuOpen(false);
+
+      window.location.assign("/");
+    } catch (error: unknown) {
+      const message = axios.isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : error instanceof Error
+          ? error.message
+          : undefined;
+
+      setAuthError(message || "Logout failed. Please try again.");
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   // Contact form submission
   const handleContactSubmit = async (
@@ -225,7 +376,8 @@ export default function HomePage() {
       setContactNotice({
         type: "success",
         message:
-          response.data.message || "Your message has been sent successfully!",
+          response.data.message ||
+          "Your message has been sent successfully!",
       });
 
       setContactForm({
@@ -262,16 +414,16 @@ export default function HomePage() {
       {/* NAVBAR */}
       <header className="home-navbar">
         <div className="navbar-inner">
-         <Link href="/" className="home-logo" onClick={closeMenu}>
-  <NextImage
-    src="/gymlogo.png"
-    alt="GymFlow Logo"
-    width={190}
-    height={64}
-    priority
-    className="gymflow-brand-logo"
-  />
-</Link>
+          <Link href="/" className="home-logo" onClick={closeMenu}>
+            <NextImage
+              src="/gymlogo.png"
+              alt="GymFlow Logo"
+              width={190}
+              height={64}
+              priority
+              className="gymflow-brand-logo"
+            />
+          </Link>
 
           <button
             className="mobile-menu-button"
@@ -294,19 +446,150 @@ export default function HomePage() {
             <a href="#classes" onClick={closeMenu}>Classes</a>
             <a href="#contact" onClick={closeMenu}>Contact</a>
 
+            {/* MOBILE PROFILE ACTIONS */}
             <div className="mobile-nav-actions">
-              <Link href="/login" onClick={closeMenu}>Login</Link>
-              <Link href="/signup" className="nav-join" onClick={closeMenu}>
-                Join Now <FiArrowUpRight />
-              </Link>
+              {profileLoading ? (
+                <span className="nav-login">Loading...</span>
+              ) : user ? (
+                <>
+                  <Link
+                    href={getProfileLink()}
+                    onClick={closeMenu}
+                    className="flex items-center gap-3"
+                  >
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary font-bold text-white">
+                      {user.name?.trim().charAt(0).toUpperCase() || "U"}
+                    </span>
+
+                    <span className="max-w-45 truncate text-sm font-semibold">
+                      {user.name}
+                    </span>
+                  </Link>
+
+                  {user.role === "member" && !hasActiveMembership && (
+                    <Link
+                      href="#plans"
+                      onClick={closeMenu}
+                      className="nav-join"
+                    >
+                      Choose a Plan <FiArrowUpRight />
+                    </Link>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    disabled={loggingOut}
+                    className="nav-login"
+                  >
+                    <FiLogOut />
+                    {loggingOut ? "Logging out..." : "Logout"}
+                  </button>
+
+                  {authError && (
+                    <p className="text-xs text-red-400">{authError}</p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <Link href="/login" onClick={closeMenu}>
+                    Login
+                  </Link>
+
+                  <Link
+                    href="/signup"
+                    className="nav-join"
+                    onClick={closeMenu}
+                  >
+                    Join Now <FiArrowUpRight />
+                  </Link>
+                </>
+              )}
             </div>
           </nav>
 
+          {/* DESKTOP PROFILE ACTIONS */}
           <div className="desktop-nav-actions">
-            <Link href="/login" className="nav-login">Login</Link>
-            <Link href="/signup" className="nav-join">
-              Join Now <FiArrowUpRight />
-            </Link>
+            {profileLoading ? (
+              <span className="nav-login">Loading...</span>
+            ) : user ? (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setProfileMenuOpen((previous) => !previous)
+                  }
+                  className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-2 text-foreground transition hover:border-primary"
+                  aria-expanded={profileMenuOpen}
+                  aria-label="Open profile menu"
+                >
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
+                    {user.name?.trim().charAt(0).toUpperCase() || "U"}
+                  </span>
+
+                  <span className="max-w-32.5 truncate text-sm font-semibold">
+                    {user.name}
+                  </span>
+
+                  <FiChevronDown />
+                </button>
+
+                {profileMenuOpen && (
+                  <div className="absolute right-0 top-full z-50 mt-3 w-64 overflow-hidden rounded-xl border border-border bg-surface shadow-2xl">
+                    <div className="border-b border-border px-4 py-4">
+                      <p className="font-semibold text-foreground">
+                        {user.name}
+                      </p>
+
+                      <p className="mt-1 break-all text-xs text-muted">
+                        {user.email}
+                      </p>
+
+                      <p className="mt-2 text-xs capitalize text-muted">
+                        {user.role}
+                      </p>
+                    </div>
+
+                    <Link
+                      href={getProfileLink()}
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-3 px-4 py-3 text-sm text-foreground transition hover:bg-background"
+                    >
+                      <FiUser />
+                      {user.role === "member" && !hasActiveMembership
+                        ? "Choose a Membership Plan"
+                        : "My Account"}
+                    </Link>
+
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      disabled={loggingOut}
+                      className="flex w-full items-center gap-3 border-t border-border px-4 py-3 text-left text-sm text-red-400 transition hover:bg-background disabled:opacity-50"
+                    >
+                      <FiLogOut />
+                      {loggingOut ? "Logging out..." : "Logout"}
+                    </button>
+
+                    {authError && (
+                      <p className="border-t border-border px-4 py-3 text-xs text-red-400">
+                        {authError}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <Link href="/login" className="nav-login">
+                  Login
+                </Link>
+
+                <Link href="/signup" className="nav-join">
+                  Join Now <FiArrowUpRight />
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -325,10 +608,12 @@ export default function HomePage() {
               <span>YOUR FITNESS. YOUR NEXT LEVEL.</span>
             </div>
 
-            <h1>
-              BUILD YOUR
-              <span className="hero-highlight">STRONGER</span>
-              TOMORROW<span className="hero-dot">.</span>
+            <h1 className="animated-hero-title">
+              <span className="typing-line typing-first">PUSH YOUR</span>
+              <span className="typing-line typing-second">LIMITS.</span>
+              <span className="gradient-text typing-third">
+                OWN YOUR POWER.
+              </span>
             </h1>
 
             <p className="hero-description">
@@ -340,6 +625,7 @@ export default function HomePage() {
               <Link href="/signup" className="primary-button">
                 Start Your Journey <FiArrowUpRight />
               </Link>
+
               <a href="#about" className="hero-explore">
                 <span className="play-icon"><FiPlay /></span>
                 <span>Explore GymFlow</span>
@@ -381,6 +667,7 @@ export default function HomePage() {
             loading={loading}
             color="orange"
           />
+
           <Stat
             icon={<FiCheckCircle />}
             value={data.stats.activeMemberships}
@@ -388,6 +675,7 @@ export default function HomePage() {
             loading={loading}
             color="green"
           />
+
           <Stat
             icon={<FiAward />}
             value={data.stats.totalTrainers}
@@ -395,6 +683,7 @@ export default function HomePage() {
             loading={loading}
             color="purple"
           />
+
           <Stat
             icon={<FiCalendar />}
             value={data.stats.upcomingClasses}
@@ -410,16 +699,19 @@ export default function HomePage() {
         <div className="about-visual reveal">
           <div className="about-photo" />
           <div className="about-photo-shade" />
+
           <div className="about-photo-label">
             <span>YOUR JOURNEY</span>
             <strong>STARTS HERE.</strong>
           </div>
+
           <div className="about-photo-mark"><FiTarget /></div>
           <div className="about-photo-index">GYMFLOW / 001</div>
         </div>
 
         <div className="about-copy reveal">
           <SectionEyebrow>ABOUT GYMFLOW</SectionEyebrow>
+
           <h2>
             MORE THAN
             <br />
@@ -462,6 +754,7 @@ export default function HomePage() {
               text="Bring structure and consistency to your fitness routine."
               accent="orange"
             />
+
             <Feature
               icon={<FiUsers />}
               number="02"
@@ -469,6 +762,7 @@ export default function HomePage() {
               text="Explore trainers and discover their specializations."
               accent="purple"
             />
+
             <Feature
               icon={<FiZap />}
               number="03"
@@ -506,7 +800,9 @@ export default function HomePage() {
                   </div>
 
                   <div className="trainer-avatar">
-                    <span>{trainer.fullName.charAt(0).toUpperCase()}</span>
+                    <span>
+                      {trainer.fullName.charAt(0).toUpperCase()}
+                    </span>
                     <div className="trainer-avatar-ring" />
                   </div>
 
@@ -547,11 +843,15 @@ export default function HomePage() {
             <div className="plans-grid">
               {data.plans.map((plan, index) => (
                 <article
-                  className={`plan-card reveal ${index === 1 ? "plan-featured" : ""}`}
+                  className={`plan-card reveal ${
+                    index === 1 ? "plan-featured" : ""
+                  }`}
                   key={plan._id}
                 >
                   {index === 1 && (
-                    <div className="plan-popular"><FiZap /> POPULAR</div>
+                    <div className="plan-popular">
+                      <FiZap /> POPULAR
+                    </div>
                   )}
 
                   <div className="plan-card-top">
@@ -581,7 +881,10 @@ export default function HomePage() {
                     ))}
                   </ul>
 
-                  <Link href="/signup" className="plan-button">
+                  <Link
+                    href="/signup"
+                    className="plan-button"
+                  >
                     Choose This Plan <FiArrowUpRight />
                   </Link>
                 </article>
@@ -598,7 +901,7 @@ export default function HomePage() {
             eyebrow="UPCOMING SESSIONS"
             title="FIND YOUR"
             highlight="RHYTHM."
-            description="Explore scheduled gym classes from our database."
+            description="Explore scheduled gym classes."
           />
 
           {loading ? (
@@ -624,9 +927,11 @@ export default function HomePage() {
                         <FiCalendar />{" "}
                         {new Date(gymClass.date).toLocaleDateString()}
                       </div>
+
                       <div>
                         <FiClock /> {gymClass.startTime} · {gymClass.duration} min
                       </div>
+
                       <div>
                         <FiUsers /> {gymClass.bookedCount}/{gymClass.capacity} Booked
                       </div>
@@ -634,7 +939,10 @@ export default function HomePage() {
 
                     {gymClass.trainer && (
                       <div className="class-trainer">
-                        <span className="class-trainer-icon"><FiActivity /></span>
+                        <span className="class-trainer-icon">
+                          <FiActivity />
+                        </span>
+
                         <span>
                           <small>SESSION TRAINER</small>
                           {gymClass.trainer.fullName}
@@ -652,7 +960,6 @@ export default function HomePage() {
       {/* CONTACT SECTION */}
       <section className="contact-section" id="contact">
         <div className="section-container contact-container">
-
           <div className="contact-info reveal">
             <SectionEyebrow>GET IN TOUCH</SectionEyebrow>
 
@@ -832,21 +1139,26 @@ export default function HomePage() {
       <section className="cta-section section-container">
         <div className="cta-photo" />
         <div className="cta-overlay" />
+
         <div className="cta-content reveal">
           <SectionEyebrow>YOUR NEXT CHAPTER STARTS NOW</SectionEyebrow>
+
           <h2>
             READY TO
             <br />
             <span>LEVEL UP?</span>
           </h2>
+
           <p>
             Take the first step. Find your plan, meet your trainers
             and make GymFlow part of your journey.
           </p>
+
           <Link href="/signup" className="primary-button">
             Join GymFlow <FiArrowUpRight />
           </Link>
         </div>
+
         <div className="cta-side-text">SHOW UP. MOVE FORWARD.</div>
       </section>
 
@@ -855,15 +1167,16 @@ export default function HomePage() {
         <div className="section-container">
           <div className="footer-main">
             <div className="footer-brand">
-           <Link href="/" className="home-logo">
-  <NextImage
-    src="/gymlogo.png"
-    alt="GymFlow Logo"
-    width={190}
-    height={64}
-    className="gymflow-brand-logo"
-  />
-</Link>
+              <Link href="/" className="home-logo">
+                <NextImage
+                  src="/gymlogo.png"
+                  alt="GymFlow Logo"
+                  width={190}
+                  height={64}
+                  className="gymflow-brand-logo"
+                />
+              </Link>
+
               <p>Build strength. Build consistency. Build your future.</p>
             </div>
 
@@ -905,7 +1218,9 @@ function Stat({
     <div className={`stat-item stat-${color}`}>
       <div className="stat-icon">{icon}</div>
       <div className="stat-copy">
-        <strong>{loading ? "—" : value.toLocaleString("en-PK")}</strong>
+        <strong>
+          {loading ? "—" : value.toLocaleString("en-PK")}
+        </strong>
         <span>{label}</span>
       </div>
     </div>
@@ -931,6 +1246,7 @@ function Feature({
         <div className="feature-icon">{icon}</div>
         <span>{number}</span>
       </div>
+
       <h3>{title}</h3>
       <p>{text}</p>
       <div className="feature-line" />
@@ -961,7 +1277,9 @@ function SectionHeading({
   return (
     <div className="section-heading reveal">
       <SectionEyebrow>{eyebrow}</SectionEyebrow>
-      <h2>{title} <strong>{highlight}</strong></h2>
+      <h2>
+        {title} <strong>{highlight}</strong>
+      </h2>
       <p>{description}</p>
       <div className="heading-line" />
     </div>

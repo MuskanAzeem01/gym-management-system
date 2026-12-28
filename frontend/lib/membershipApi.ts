@@ -1,7 +1,6 @@
 
 import api from "./api";
 
-// Membership plan interface
 export interface MembershipPlan {
   _id: string;
   name: string;
@@ -13,7 +12,6 @@ export interface MembershipPlan {
   createdAt?: string;
 }
 
-// Member interface
 export interface MembershipMember {
   _id: string;
   name: string;
@@ -21,7 +19,6 @@ export interface MembershipMember {
   phone?: string;
 }
 
-// Membership interface
 export interface Membership {
   _id: string;
   member: MembershipMember;
@@ -36,71 +33,49 @@ export interface Membership {
   }[];
 }
 
-// Get all membership plans
-export const getMembershipPlans = async () => {
-  const response = await api.get("/membership-plans");
-  return response.data;
-};
+export const getMembershipPlans = async () =>
+  (await api.get("/membership-plans")).data;
 
-// Get single membership plan
-export const getMembershipPlanById = async (id: string) => {
-  const response = await api.get(`/membership-plans/${id}`);
-  return response.data;
-};
+export const getMembershipPlanById = async (id: string) =>
+  (await api.get(`/membership-plans/${id}`)).data;
 
-// Create membership plan
-export const createMembershipPlan = async (data: Partial<MembershipPlan>) => {
-  const response = await api.post("/membership-plans", data);
-  return response.data;
-};
+export const createMembershipPlan = async (
+  data: Partial<MembershipPlan>
+) => (await api.post("/membership-plans", data)).data;
 
-// Update membership plan
 export const updateMembershipPlan = async (
   id: string,
   data: Partial<MembershipPlan>
-) => {
-  const response = await api.put(`/membership-plans/${id}`, data);
-  return response.data;
-};
+) => (await api.put(`/membership-plans/${id}`, data)).data;
 
-// Delete membership plan
-export const deleteMembershipPlan = async (id: string) => {
-  const response = await api.delete(`/membership-plans/${id}`);
-  return response.data;
-};
+export const deleteMembershipPlan = async (id: string) =>
+  (await api.delete(`/membership-plans/${id}`)).data;
 
-// Assign membership to member
 export const assignMembership = async (
   memberId: string,
   planId: string
-) => {
-  const response = await api.post("/memberships/assign", {
-    memberId,
-    planId,
-  });
-  return response.data;
-};
+) =>
+  (await api.post("/memberships/assign", { memberId, planId })).data;
 
-// Get all memberships
-export const getAllMemberships = async () => {
-  const response = await api.get("/memberships");
-  return response.data;
-};
+export const getAllMemberships = async () =>
+  (await api.get("/memberships")).data;
 
-// Get memberships of a specific member
-export const getMemberMemberships = async (memberId: string) => {
-  const response = await api.get(`/memberships/member/${memberId}`);
-  return response.data;
-};
+export const getMemberMemberships = async (memberId: string) =>
+  (await api.get(`/memberships/member/${memberId}`)).data;
 
-// Renew membership
-export const renewMembership = async (id: string) => {
-  const response = await api.patch(`/memberships/${id}/renew`);
-  return response.data;
-};
+export const renewMembership = async (id: string) =>
+  (await api.patch(`/memberships/${id}/renew`)).data;
 
-// Cancel membership
-export const cancelMembership = async (id: string) => {
-  const response = await api.patch(`/memberships/${id}/cancel`);
-  return response.data;
-};
+export const cancelMembership = async (id: string) =>
+  (await api.patch(`/memberships/${id}/cancel`)).data;
+
+// ADMIN: CREATE UPGRADE
+export const createMembershipUpgrade = async (
+  membershipId: string,
+  newPlanId: string
+) =>
+  (
+    await api.post(`/memberships/${membershipId}/upgrade`, {
+      newPlanId,
+    })
+  ).data;

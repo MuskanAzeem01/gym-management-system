@@ -72,14 +72,19 @@ api.interceptors.response.use(
       // Retry original request after successful refresh
       return api(originalRequest);
 
-    } catch (refreshError) {
-      // Redirect to login if refresh fails
+    } catch (refreshError: unknown) {
+      const refreshStatus = axios.isAxiosError(refreshError)
+        ? refreshError.response?.status
+        : undefined;
+
+      // Redirect only when refresh token is actually unauthorized.
+      // Do not redirect on 429, 500, network errors, etc.
       if (
+        refreshStatus === 401 &&
         typeof window !== "undefined" &&
         window.location.pathname !== "/login"
       ) {
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-                 window.location.href = "/login";    
+        window.location.assign(new URL("/login", window.location.origin).toString());
       }
 
       return Promise.reject(refreshError);

@@ -2335,3 +2335,74 @@
     width: 155px;
   }
 }
+
+/* Smooth Hero Text Animation */
+
+.animated-hero-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.animated-hero-title .typing-line {
+  display: block;
+  width: fit-content;
+  white-space: nowrap;
+  overflow: visible;
+  border: none;
+  padding: 0;
+  animation: textReveal 0.9s ease-out both;
+}
+
+.animated-hero-title .typing-first {
+  animation-delay: 0.2s;
+}
+
+.animated-hero-title .typing-second {
+  animation-delay: 0.6s;
+}
+
+.animated-hero-title .gradient-text {
+  display: block;
+  width: fit-content;
+  background: linear-gradient(
+    90deg,
+    #F47738,
+    #FFB36B,
+    #FFFFFF,
+    #F47738
+  );
+  background-size: 200% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation:
+    textReveal 0.9s ease-out 1s both,
+    gradientMove 5s linear 1.9s infinite;
+}
+
+@keyframes textReveal {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gradientMove {
+  to {
+    background-position: 200% center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animated-hero-title * {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
+}

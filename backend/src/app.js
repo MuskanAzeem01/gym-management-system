@@ -60,12 +60,17 @@ app.use(
 app.use(express.json({ limit: "10kb" }));
 app.use(cookieParser());
 
+
 // 4. General API rate limiter
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 100,
   standardHeaders: "draft-8",
   legacyHeaders: false,
+
+  // Authentication requests are handled by authLimiter separately
+  skip: (req) => req.path.startsWith("/auth"),
+
   handler: (req, res) => {
     res.status(429).json({
       success: false,
