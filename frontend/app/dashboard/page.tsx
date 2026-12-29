@@ -18,6 +18,7 @@ import {
   FiClock,
   FiCode,
   FiGrid,
+   FiHeart,
   FiLogOut,
   FiMenu,
   FiTrendingUp,
@@ -39,6 +40,7 @@ const navigation = [
   { href: "/dashboard/attendance", label: "Attendance", icon: FiCalendar },
   { href: "/dashboard/attendance/scan", label: "QR Check-in", icon: FiCode },
   { href: "/dashboard/workouts", label: "My Workouts", icon: FiActivity },
+  { href: "/dashboard/nutrition", label: "My Nutrition", icon: FiHeart, },
   { href: "/dashboard/progress", label: "My Progress", icon: FiTrendingUp },
 ];
 
@@ -74,6 +76,14 @@ const quickLinks = [
     icon: FiUser,
     number: "04",
     label: "Manage profile",
+  },
+    {
+    href: "/dashboard/nutrition",
+    title: "My Nutrition",
+    description: "View your trainer-assigned nutrition plan and daily meals.",
+    icon: FiHeart,
+    number: "05",
+    label: "View nutrition",
   },
 ];
 
@@ -241,7 +251,7 @@ export default function DashboardPage() {
             repeat: Infinity,
             ease: "easeInOut",
           }}
-          className="gymflow-glow -right-48 -top-48 h-[520px] w-[520px]"
+          className="gymflow-glow -right-48 -top-48 h-130 w-130"
         />
 
         <motion.div
@@ -259,7 +269,7 @@ export default function DashboardPage() {
             repeat: Infinity,
             ease: "easeInOut",
           }}
-          className="gymflow-glow -bottom-64 -left-48 h-[520px] w-[520px]"
+          className="gymflow-glow -bottom-64 -left-48 h-130 w-130"
         />
 
         <div className="gymflow-grid absolute inset-0 opacity-40" />
@@ -290,7 +300,7 @@ export default function DashboardPage() {
                 stiffness: 280,
                 damping: 30,
               }}
-              className="fixed inset-y-0 left-0 z-50 flex w-[290px] max-w-[85vw] flex-col border-r border-white/[0.08] bg-[#191e25]/95 shadow-2xl backdrop-blur-2xl"
+              className="fixed inset-y-0 left-0 z-50 flex w-72.5 max-w-[85vw] flex-col border-r border-white/8 bg-[#191e25]/95 shadow-2xl backdrop-blur-2xl"
             >
               <div className="flex items-center justify-between border-b border-white/[0.07] px-6 py-7">
                 <div>
@@ -351,7 +361,7 @@ export default function DashboardPage() {
                         className={`group flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold transition-all duration-300 ${
                           active
                             ? "border-primary/25 bg-primary/10 text-primary shadow-[0_0_25px_rgba(244,119,56,0.08)]"
-                            : "border-transparent text-muted hover:border-white/[0.07] hover:bg-white/[0.05] hover:text-white"
+                            : "border-transparent text-muted hover:border-white/[0.07] hover:bg-white/5 hover:text-white"
                         }`}
                       >
                         <Icon
@@ -390,7 +400,7 @@ export default function DashboardPage() {
 
       {/* Dashboard content */}
 
-      <div className="relative z-10 mx-auto max-w-[1440px] px-4 py-5 sm:px-6 lg:px-10 lg:py-7">
+      <div className="relative z-10 mx-auto max-w-360 px-4 py-5 sm:px-6 lg:px-10 lg:py-7">
         {/* Header */}
 
         <motion.header
@@ -422,7 +432,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="hidden items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-2 sm:flex">
+            <div className="hidden items-center gap-2 rounded-full border border-white/8 bg-white/3 px-3 py-2 sm:flex">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-50" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
@@ -437,7 +447,7 @@ export default function DashboardPage() {
 
             <Link
               href="/dashboard/profile"
-              className="group flex items-center gap-2 rounded-xl border border-white/10 p-1.5 pr-3 transition-all duration-300 hover:border-primary/50 hover:bg-primary/[0.06]"
+              className="group flex items-center gap-2 rounded-xl border border-white/10 p-1.5 pr-3 transition-all duration-300 hover:border-primary/50 hover:bg-primary/6"
             >
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-sm font-black text-primary transition-transform duration-300 group-hover:rotate-6 group-hover:scale-105">
                 {initial}
@@ -471,7 +481,7 @@ export default function DashboardPage() {
             delay: 0.12,
             ease: [0.22, 1, 0.36, 1],
           }}
-          className="group relative mt-7 min-h-[430px] overflow-hidden rounded-[28px] border border-white/[0.1] bg-[#101827] shadow-2xl shadow-black/30 sm:min-h-[480px] lg:min-h-[510px]"
+          className="group relative mt-7 min-h-107.5 overflow-hidden rounded-[28px] border border-white/10 bg-[#101827] shadow-2xl shadow-black/30 sm:min-h-120 lg:min-h-127.5"
         >
           <video
             autoPlay
@@ -492,8 +502,8 @@ export default function DashboardPage() {
             src="/videos/gym-background.mp4"
           />
 
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0b1019] via-[#101827]/85 to-[#101827]/30" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0b1019]/90 via-transparent to-[#0b1019]/25" />
+          <div className="absolute inset-0 bg-linear-to-r from-[#0b1019] via-[#101827]/85 to-[#101827]/30" />
+          <div className="absolute inset-0 bg-linear-to-t from-[#0b1019]/90 via-transparent to-[#0b1019]/25" />
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_75%_40%,rgba(56,189,248,0.13),transparent_42%)]" />
 
           <motion.div
@@ -503,7 +513,7 @@ export default function DashboardPage() {
               repeat: Infinity,
               ease: "linear",
             }}
-            className="pointer-events-none absolute -right-36 -top-56 h-[520px] w-[520px] rounded-full border border-primary/20"
+            className="pointer-events-none absolute -right-36 -top-56 h-130 w-130 rounded-full border border-primary/20"
           />
 
           <motion.div
@@ -517,10 +527,10 @@ export default function DashboardPage() {
               repeat: Infinity,
               ease: "linear",
             }}
-            className="pointer-events-none absolute -right-20 -top-36 h-[400px] w-[400px] rounded-full border border-sky-200/10"
+            className="pointer-events-none absolute -right-20 -top-36 h-100 w-100 rounded-full border border-sky-200/10"
           />
 
-          <div className="relative flex min-h-[430px] items-center px-6 py-14 sm:min-h-[480px] sm:px-10 lg:min-h-[510px] lg:px-16">
+          <div className="relative flex min-h-107.5 items-center px-6 py-14 sm:min-h-120 sm:px-10 lg:min-h-127.5 lg:px-16">
             <div className="max-w-2xl">
               <motion.div
                 initial={reduceMotion ? false : { opacity: 0, y: 15 }}
@@ -585,7 +595,7 @@ export default function DashboardPage() {
             Stay consistent
           </div>
 
-          <div className="pointer-events-none absolute bottom-0 left-0 h-1 w-full origin-left bg-gradient-to-r from-primary via-sky-300 to-transparent opacity-90" />
+          <div className="pointer-events-none absolute bottom-0 left-0 h-1 w-full origin-left bg-linear-to-r from-primary via-sky-300 to-transparent opacity-90" />
         </motion.section>
 
         {/* Section heading */}
@@ -652,9 +662,9 @@ export default function DashboardPage() {
               >
                 <Link
                   href={item.href}
-                  className="gymflow-card gymflow-shine group relative flex h-full min-h-[250px] flex-col rounded-2xl p-6 shadow-lg shadow-black/10"
+                  className="gymflow-card gymflow-shine group relative flex h-full min-h-62.5 flex-col rounded-2xl p-6 shadow-lg shadow-black/10"
                 >
-                  <div className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-primary/[0.045] blur-3xl transition-all duration-700 group-hover:bg-primary/[0.17]" />
+                  <div className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-primary/4.5 blur-3xl transition-all duration-700 group-hover:bg-primary/17" />
 
                   <div className="relative flex items-center justify-between">
                     <motion.div
@@ -706,7 +716,7 @@ export default function DashboardPage() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.8 }}
-          className="gymflow-shine relative mt-9 overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-[#29231f] via-[#24262a] to-[#20262e] p-6 sm:p-9"
+          className="gymflow-shine relative mt-9 overflow-hidden rounded-2xl border border-primary/20 bg-linear-to-r from-[#29231f] via-[#24262a] to-[#20262e] p-6 sm:p-9"
         >
           <motion.div
             animate={reduceMotion ? {} : { rotate: 360 }}
@@ -718,7 +728,7 @@ export default function DashboardPage() {
             className="pointer-events-none absolute -right-24 -top-40 h-80 w-80 rounded-full border border-primary/15"
           />
 
-          <div className="pointer-events-none absolute -right-10 bottom-0 h-44 w-44 rounded-full bg-primary/[0.08] blur-[70px]" />
+          <div className="pointer-events-none absolute -right-10 bottom-0 h-44 w-44 rounded-full bg-primary/8 blur-[70px]" />
 
           <div className="relative flex flex-col justify-between gap-7 sm:flex-row sm:items-center">
             <div className="max-w-xl">

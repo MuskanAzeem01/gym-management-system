@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import {
   getMyNotifications,
@@ -12,6 +13,8 @@ import {
 } from "@/services/notificationService";
 
 export default function NotificationsPage() {
+  const router = useRouter();
+
   const [notifications, setNotifications] = useState<GymNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -36,7 +39,11 @@ export default function NotificationsPage() {
   }, []);
 
   useEffect(() => {
-    void loadNotifications();
+    const timer = window.setTimeout(() => {
+      void loadNotifications();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, [loadNotifications]);
 
   const handleMarkAsRead = async (notificationId: string) => {
@@ -76,6 +83,46 @@ export default function NotificationsPage() {
     }
   };
 
+  const handleOpenNotification = async (
+    notification: GymNotification
+  ) => {
+    if (
+      notification.type !== "nutrition_assigned" &&
+      notification.type !== "nutrition_updated"
+    ) {
+      return;
+    }
+
+    if (!notification.isRead) {
+      try {
+        await markNotificationAsRead(notification._id);
+
+        setNotifications((previous) =>
+          previous.map((item) =>
+            item._id === notification._id
+              ? {
+                  ...item,
+                  isRead: true,
+                  readAt: new Date().toISOString(),
+                }
+              : item
+          )
+        );
+
+        setUnreadCount((previous) => Math.max(0, previous - 1));
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to update notification."
+        );
+        return;
+      }
+    }
+
+    router.push("/dashboard/nutrition");
+  };
+
   const handleMarkAllAsRead = async () => {
     if (markingAll || markingId || unreadCount === 0) return;
 
@@ -111,6 +158,10 @@ export default function NotificationsPage() {
     switch (type) {
       case "workout_assigned":
         return "🏋️";
+      case "nutrition_assigned":
+        return "🥗";
+      case "nutrition_updated":
+        return "🍎";
       case "attendance_check_in":
         return "✓";
       case "attendance_check_out":
@@ -136,6 +187,10 @@ export default function NotificationsPage() {
     switch (type) {
       case "workout_assigned":
         return "Workout";
+      case "nutrition_assigned":
+        return "Nutrition Plan Assigned";
+      case "nutrition_updated":
+        return "Nutrition Plan Updated";
       case "attendance_check_in":
         return "Check-in";
       case "attendance_check_out":
@@ -163,6 +218,9 @@ export default function NotificationsPage() {
         return "bg-emerald-500/10 text-emerald-400";
       case "attendance_check_out":
         return "bg-violet-500/10 text-violet-400";
+      case "nutrition_assigned":
+      case "nutrition_updated":
+        return "bg-lime-500/10 text-lime-400";
       case "membership_expiring":
         return "bg-amber-500/10 text-amber-400";
       case "membership_expired":
@@ -234,7 +292,7 @@ export default function NotificationsPage() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-primary/20 bg-primary/[0.06] p-5">
+          <div className="rounded-2xl border border-primary/20 bg-primary/6 p-5">
             <p className="text-xs font-medium text-muted sm:text-sm">
               Unread notifications
             </p>
@@ -251,7 +309,7 @@ export default function NotificationsPage() {
                 All Notifications
               </h2>
               <p className="mt-1 text-xs text-muted sm:text-sm">
-                Your workout, attendance and membership updates.
+                Your workout, nutrition, attendance and membership updates.
               </p>
             </div>
 
@@ -301,95 +359,135 @@ export default function NotificationsPage() {
               </div>
 
               <h3 className="mt-5 text-lg font-bold">
-                You're all caught up!
+                You&apos;re all caught up!
               </h3>
 
               <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted">
-                New workout assignments, attendance and membership updates
-                will appear here.
+                New workout assignments, nutrition plans, attendance and
+                membership updates will appear here.
               </p>
             </div>
           ) : (
             <div className="space-y-3">
-              {notifications.map((notification) => (
-                <article
-                  key={notification._id}
-                  className={`relative overflow-hidden rounded-2xl border p-4 transition duration-200 sm:p-5 ${
-                    notification.isRead
-                      ? "border-border bg-surface"
-                      : "border-primary/30 bg-surface shadow-md shadow-primary/[0.04]"
-                  }`}
-                >
-                  {!notification.isRead && (
-                    <span className="absolute bottom-0 left-0 top-0 w-1 bg-primary" />
-                  )}
+              {notifications.map((notification) => {
+                const isNutritionNotification =
+                  notification.type === "nutrition_assigned" ||
+                  notification.type === "nutrition_updated";
 
-                  <div className="flex items-start gap-4">
-                    <div
-                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl ${getNotificationColor(
-                        notification.type
-                      )}`}
-                    >
-                      {getNotificationIcon(notification.type)}
-                    </div>
+                return (
+                  <article
+                    key={notification._id}
+                    onClick={() => {
+                      if (isNutritionNotification) {
+                        void handleOpenNotification(notification);
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      if (
+                        isNutritionNotification &&
+                        (event.key === "Enter" || event.key === " ")
+                      ) {
+                        event.preventDefault();
+                        void handleOpenNotification(notification);
+                      }
+                    }}
+                    role={isNutritionNotification ? "link" : undefined}
+                    tabIndex={isNutritionNotification ? 0 : undefined}
+                    aria-label={
+                      isNutritionNotification
+                        ? `${notification.title}. Open My Nutrition`
+                        : undefined
+                    }
+                    className={`relative overflow-hidden rounded-2xl border p-4 transition duration-200 sm:p-5 ${
+                      notification.isRead
+                        ? "border-border bg-surface"
+                        : "border-primary/30 bg-surface shadow-md shadow-primary/4"
+                    } ${
+                      isNutritionNotification
+                        ? "cursor-pointer hover:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary"
+                        : ""
+                    }`}
+                  >
+                    {!notification.isRead && (
+                      <span className="absolute bottom-0 left-0 top-0 w-1 bg-primary" />
+                    )}
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-3">
-                        <h3
-                          className={`text-sm leading-6 sm:text-base ${
-                            notification.isRead
-                              ? "font-medium text-foreground"
-                              : "font-extrabold text-foreground"
-                          }`}
-                        >
-                          {notification.title}
-                        </h3>
-
-                        {!notification.isRead && (
-                          <span
-                            className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-primary"
-                            title="Unread"
-                          />
-                        )}
+                    <div className="flex items-start gap-4">
+                      <div
+                        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl ${getNotificationColor(
+                          notification.type
+                        )}`}
+                      >
+                        {getNotificationIcon(notification.type)}
                       </div>
 
-                      <p
-                        className={`mt-1.5 text-sm leading-6 ${
-                          notification.isRead
-                            ? "font-normal text-muted"
-                            : "font-semibold text-foreground/90"
-                        }`}
-                      >
-                        {notification.message}
-                      </p>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-3">
+                          <h3
+                            className={`text-sm leading-6 sm:text-base ${
+                              notification.isRead
+                                ? "font-medium text-foreground"
+                                : "font-extrabold text-foreground"
+                            }`}
+                          >
+                            {notification.title}
+                          </h3>
 
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                          <span>
-                            {getNotificationLabel(notification.type)}
-                          </span>
-                          <span className="text-border">•</span>
-                          <span>{formatDate(notification.createdAt)}</span>
+                          {!notification.isRead && (
+                            <span
+                              className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-primary"
+                              title="Unread"
+                            />
+                          )}
                         </div>
 
-                        {!notification.isRead && (
-                          <button
-                            onClick={() =>
-                              void handleMarkAsRead(notification._id)
-                            }
-                            disabled={markingId !== null || markingAll}
-                            className="text-xs font-bold text-primary transition hover:text-orange-300 disabled:opacity-40"
-                          >
-                            {markingId === notification._id
-                              ? "Updating..."
-                              : "Mark as read"}
-                          </button>
-                        )}
+                        <p
+                          className={`mt-1.5 text-sm leading-6 ${
+                            notification.isRead
+                              ? "font-normal text-muted"
+                              : "font-semibold text-foreground/90"
+                          }`}
+                        >
+                          {notification.message}
+                        </p>
+
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                            <span>
+                              {getNotificationLabel(notification.type)}
+                            </span>
+                            <span className="text-border">•</span>
+                            <span>{formatDate(notification.createdAt)}</span>
+                          </div>
+
+                          {isNutritionNotification && (
+                            <span className="text-xs font-bold text-primary">
+                              View nutrition plan →
+                            </span>
+                          )}
+
+                          {!notification.isRead && (
+                            <button
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void handleMarkAsRead(notification._id);
+                              }}
+                              disabled={
+                                markingId !== null || markingAll
+                              }
+                              className="text-xs font-bold text-primary transition hover:text-orange-300 disabled:opacity-40"
+                            >
+                              {markingId === notification._id
+                                ? "Updating..."
+                                : "Mark as read"}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>
