@@ -21,6 +21,11 @@ export const metadata: Metadata = {
   },
   description:
     "GymFlow is a modern gym management system for managing members, trainers, memberships, attendance, and fitness progress.",
+  icons: {
+    icon: "/gymflow-favicon.ico",
+    shortcut: "/gymflow-favicon.ico",
+    apple: "/gymflow-favicon.ico",
+  },
 };
 
 export default function RootLayout({

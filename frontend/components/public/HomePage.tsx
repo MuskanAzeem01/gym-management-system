@@ -336,6 +336,7 @@ export default function HomePage() {
   };
 
   // Secure backend logout
+    // Secure backend logout
   const handleLogout = async () => {
     if (loggingOut) return;
 
@@ -343,15 +344,36 @@ export default function HomePage() {
     setAuthError("");
 
     try {
-      await api.post("/auth/logout");
+      // Step 1: Generate and receive a fresh CSRF token
+      const csrfResponse = await api.get("/auth/csrf-token");
 
+      const csrfToken = csrfResponse.data?.csrfToken;
+
+      if (typeof csrfToken !== "string" || !csrfToken) {
+        throw new Error("Unable to initialize request security.");
+      }
+
+      // Step 2: Send CSRF token with logout request
+      await api.post(
+        "/auth/logout",
+        {},
+        {
+          headers: {
+            "X-CSRF-Token": csrfToken,
+          },
+        }
+      );
+
+      // Step 3: Clear frontend authentication state
       setUser(null);
       setHasActiveMembership(false);
       setProfileMenuOpen(false);
       setMenuOpen(false);
 
+      // Step 4: Return to homepage
       router.replace("/");
       router.refresh();
+
     } catch (error: unknown) {
       const message = axios.isAxiosError<{ message?: string }>(error)
         ? error.response?.data?.message
@@ -360,6 +382,7 @@ export default function HomePage() {
           : undefined;
 
       setAuthError(message || "Logout failed. Please try again.");
+
     } finally {
       setLoggingOut(false);
     }

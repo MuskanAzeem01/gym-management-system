@@ -19,14 +19,64 @@ const refreshApi = axios.create({
   },
 });
 
+// Separate instance for fetching CSRF token
+// No interceptors are attached to this instance.
+const csrfApi = axios.create({
+  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api",
+  withCredentials: true,
+});
+
 // Track retried requests
 interface RetryConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
 }
 
-// Shared refresh promise prevents multiple simultaneous refresh calls
+// Shared refresh promise
 let refreshPromise: Promise<void> | null = null;
 
+// Shared CSRF request promise
+let csrfPromise: Promise<string> | null = null;
+
+// Fetch CSRF token
+const getCSRFToken = async (): Promise<string> => {
+  if (!csrfPromise) {
+    csrfPromise = csrfApi
+      .get("/auth/csrf-token")
+      .then((response) => {
+        const token = response.data?.csrfToken;
+
+        if (typeof token !== "string" || !token) {
+          throw new Error("Unable to obtain CSRF token.");
+        }
+
+        return token;
+      })
+      .finally(() => {
+        csrfPromise = null;
+      });
+  }
+
+  return csrfPromise;
+};
+
+// Attach CSRF token to unsafe requests
+api.interceptors.request.use(
+  async (config) => {
+    const safeMethods = ["get", "head", "options"];
+    const method = (config.method || "get").toLowerCase();
+
+    if (!safeMethods.includes(method)) {
+      const token = await getCSRFToken();
+
+      config.headers.set("X-CSRF-Token", token);
+    }
+
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+// Handle expired access tokens
 api.interceptors.response.use(
   (response) => response,
 
@@ -57,7 +107,6 @@ api.interceptors.response.use(
     originalRequest._retry = true;
 
     try {
-      // Reuse an existing refresh request if one is already running
       if (!refreshPromise) {
         refreshPromise = refreshApi
           .post("/auth/refresh")
@@ -69,7 +118,7 @@ api.interceptors.response.use(
 
       await refreshPromise;
 
-      // Retry original request after successful refresh
+      // Retry original request
       return api(originalRequest);
 
     } catch (refreshError: unknown) {
@@ -77,14 +126,14 @@ api.interceptors.response.use(
         ? refreshError.response?.status
         : undefined;
 
-      // Redirect only when refresh token is actually unauthorized.
-      // Do not redirect on 429, 500, network errors, etc.
       if (
         refreshStatus === 401 &&
         typeof window !== "undefined" &&
         window.location.pathname !== "/login"
       ) {
-        window.location.assign(new URL("/login", window.location.origin).toString());
+        window.location.assign(
+          new URL("/login", window.location.origin).toString()
+        );
       }
 
       return Promise.reject(refreshError);
