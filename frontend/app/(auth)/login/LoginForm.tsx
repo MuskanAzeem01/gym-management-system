@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, type FormEvent } from "react";
@@ -51,11 +52,14 @@ export default function LoginForm({
           return;
 
         case "member":
-          router.replace("/dashboard");
-          return;
-
         case "user": {
           const redirect = searchParams.get("redirect");
+
+          // Return to membership plans after login.
+          if (redirect === "plans") {
+            router.replace("/#plans");
+            return;
+          }
 
           // Preserve the selected membership plan after login.
           if (
@@ -65,7 +69,7 @@ export default function LoginForm({
           ) {
             router.replace(redirect);
           } else {
-            // Normal users return to the public homepage.
+            // Members and normal users return to the public homepage.
             router.replace("/");
           }
 
