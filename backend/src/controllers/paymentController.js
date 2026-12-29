@@ -21,7 +21,6 @@ const createPayment = async (req, res) => {
   }
 };
 
-
 // ==========================================
 // 2. RECORD PAYMENT TRANSACTION
 // ==========================================
@@ -31,7 +30,8 @@ const recordPayment = async (req, res) => {
 
     const payment = await paymentService.recordPayment(
       paymentId,
-      req.body
+      req.body,
+      req.user._id
     );
 
     return res.status(200).json({
@@ -46,7 +46,6 @@ const recordPayment = async (req, res) => {
     });
   }
 };
-
 
 // ==========================================
 // 3. GET MEMBER PAYMENT HISTORY
@@ -73,7 +72,7 @@ const getMemberPaymentHistory = async (req, res) => {
 };
 
 // ==========================================
-// 3.5 GET ALL PAYMENT HISTORY
+// 4. GET ALL PAYMENT HISTORY
 // ==========================================
 const getAllPayments = async (req, res) => {
   try {
@@ -92,9 +91,8 @@ const getAllPayments = async (req, res) => {
   }
 };
 
-
 // ==========================================
-// 4. GET PENDING DUES
+// 5. GET PENDING DUES
 // ==========================================
 const getPendingDues = async (req, res) => {
   try {
@@ -113,9 +111,8 @@ const getPendingDues = async (req, res) => {
   }
 };
 
-
 // ==========================================
-// 5. RECORD REFUND
+// 6. RECORD REFUND
 // ==========================================
 const recordRefund = async (req, res) => {
   try {
@@ -139,9 +136,8 @@ const recordRefund = async (req, res) => {
   }
 };
 
-
 // ==========================================
-// 6. GET FINANCE OVERVIEW
+// 7. GET FINANCE OVERVIEW
 // ==========================================
 const getFinanceOverview = async (req, res) => {
   try {
@@ -160,11 +156,9 @@ const getFinanceOverview = async (req, res) => {
   }
 };
 
-
 // ==========================================
 // EXPORT ALL PAYMENT CONTROLLERS
 // ==========================================
-
 module.exports = {
   createPayment,
   recordPayment,
@@ -174,4 +168,3 @@ module.exports = {
   recordRefund,
   getFinanceOverview,
 };
-

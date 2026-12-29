@@ -28,9 +28,6 @@ import {
   FiChevronDown,
 } from "react-icons/fi";
 
-import { getMyProfile, logout } from "@/services/authService";
-import { ApiError } from "@/services/api";
-import type { ProfileUser } from "@/types/auth";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -79,6 +76,19 @@ interface HomeData {
   };
 }
 
+interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: "admin" | "trainer" | "member" | string;
+}
+
+interface MemberMembership {
+  _id: string;
+  status: "Active" | "Expired" | "Cancelled";
+  endDate: string;
+}
+
 const emptyData: HomeData = {
   trainers: [],
   plans: [],
@@ -100,11 +110,13 @@ export default function HomePage() {
   const [error, setError] = useState("");
 
   // Authentication and profile state
-  const [user, setUser] = useState<ProfileUser | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [authError, setAuthError] = useState("");
+  const [hasActiveMembership, setHasActiveMembership] = useState(false);
+
 
   // Contact form state
   const [contactLoading, setContactLoading] = useState(false);
@@ -121,43 +133,6 @@ export default function HomePage() {
     type: "success" | "error";
     message: string;
   } | null>(null);
-
-  // Load authenticated user's profile.
-  useEffect(() => {
-    let active = true;
-
-    const loadProfile = async () => {
-      try {
-        const response = await getMyProfile();
-
-        if (active) {
-          setUser(response.user);
-        }
-      } catch (error) {
-        if (active) {
-          setUser(null);
-
-          if (
-            error instanceof ApiError &&
-            error.status !== 401
-          ) {
-            console.error("Unable to load profile:", error);
-          }
-        }
-      } finally {
-        if (active) {
-          setProfileLoading(false);
-        }
-      }
-    };
-
-    loadProfile();
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
   // Load homepage data
   useEffect(() => {
     let active = true;
@@ -203,11 +178,83 @@ export default function HomePage() {
           setError("Live gym data is temporarily unavailable.");
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     };
 
     loadHomepage();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Verify logged-in user and membership from backend
+  useEffect(() => {
+    let active = true;
+
+    const loadUserProfile = async () => {
+      try {
+        setProfileLoading(true);
+        setAuthError("");
+
+        const response = await api.get("/auth/me");
+        const authenticatedUser: AuthUser | undefined =
+          response.data?.user;
+
+        if (!authenticatedUser?.id || !authenticatedUser?.role) {
+          throw new Error("Invalid authentication response.");
+        }
+
+        if (!active) return;
+
+        setUser(authenticatedUser);
+
+        if (authenticatedUser.role !== "member") {
+          setHasActiveMembership(false);
+          return;
+        }
+
+        try {
+          const membershipResponse = await api.get(
+            `/memberships/member/${authenticatedUser.id}`
+          );
+
+          const memberships: MemberMembership[] =
+            membershipResponse.data?.memberships || [];
+
+          const currentDate = new Date();
+
+          const activeMembership = memberships.some((membership) => {
+            if (membership.status !== "Active" || !membership.endDate) {
+              return false;
+            }
+
+            const endDate = new Date(membership.endDate);
+
+            return (
+              !Number.isNaN(endDate.getTime()) &&
+              endDate > currentDate
+            );
+          });
+
+          if (active) setHasActiveMembership(activeMembership);
+        } catch {
+          if (active) setHasActiveMembership(false);
+        }
+      } catch {
+        if (active) {
+          setUser(null);
+          setHasActiveMembership(false);
+        }
+      } finally {
+        if (active) setProfileLoading(false);
+      }
+    };
+
+    loadUserProfile();
 
     return () => {
       active = false;
@@ -244,9 +291,11 @@ export default function HomePage() {
 
   const closeMenu = () => setMenuOpen(false);
 
-  // Role-based account destination
+  // Role-based dashboard destination
   const getProfileLink = () => {
-    switch (user?.role) {
+    if (!user) return "/login";
+
+    switch (user.role) {
       case "admin":
         return "/admin/dashboard";
 
@@ -254,14 +303,14 @@ export default function HomePage() {
         return "/trainer";
 
       case "member":
-        return "/dashboard";
+        return hasActiveMembership ? "/dashboard" : "#plans";
 
       default:
-        return "/account";
+        return "/";
     }
   };
 
-  // Logout
+  // Secure backend logout
   const handleLogout = async () => {
     if (loggingOut) return;
 
@@ -269,22 +318,27 @@ export default function HomePage() {
       setLoggingOut(true);
       setAuthError("");
 
-      await logout();
+      await api.post("/auth/logout");
 
       setUser(null);
+      setHasActiveMembership(false);
       setProfileMenuOpen(false);
       setMenuOpen(false);
 
       router.replace("/");
       router.refresh();
-    } catch (error) {
-      console.error("Logout failed:", error);
-      setAuthError("Unable to logout. Please try again.");
+    } catch (error: unknown) {
+      const message = axios.isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : error instanceof Error
+          ? error.message
+          : undefined;
+
+      setAuthError(message || "Logout failed. Please try again.");
     } finally {
       setLoggingOut(false);
     }
   };
-
   // Contact form submission
   const handleContactSubmit = async (
     e: FormEvent<HTMLFormElement>
@@ -402,12 +456,11 @@ export default function HomePage() {
                     <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary font-bold text-white">
                       {user.name?.trim().charAt(0).toUpperCase() || "U"}
                     </span>
+                    <span className="max-w-45 truncate text-sm font-semibold">
 
-                    <span className="max-w-[180px] truncate text-sm font-semibold">
                       {user.name}
                     </span>
                   </Link>
-
                   <button
                     type="button"
                     onClick={handleLogout}
@@ -417,6 +470,9 @@ export default function HomePage() {
                     <FiLogOut />
                     {loggingOut ? "Logging out..." : "Logout"}
                   </button>
+                  {authError && (
+                    <p className="text-xs text-red-400">{authError}</p>
+                  )}
                 </>
               ) : (
                 <>
@@ -436,7 +492,7 @@ export default function HomePage() {
             </div>
           </nav>
 
-          {/* DESKTOP NAV ACTIONS */}
+          {/* DESKTOP PROFILE ACTIONS */}
           <div className="desktop-nav-actions">
             {profileLoading ? (
               <span className="nav-login">Loading...</span>
@@ -454,8 +510,8 @@ export default function HomePage() {
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
                     {user.name?.trim().charAt(0).toUpperCase() || "U"}
                   </span>
+                 <span className="max-w-32.5 truncate text-sm font-semibold">
 
-                  <span className="max-w-[130px] truncate text-sm font-semibold">
                     {user.name}
                   </span>
 
@@ -472,6 +528,9 @@ export default function HomePage() {
                       <p className="mt-1 break-all text-xs text-muted">
                         {user.email}
                       </p>
+                      <p className="mt-2 text-xs capitalize text-muted">
+                        {user.role}
+                      </p>
                     </div>
 
                     <Link
@@ -480,7 +539,9 @@ export default function HomePage() {
                       className="flex items-center gap-3 px-4 py-3 text-sm text-foreground transition hover:bg-background"
                     >
                       <FiUser />
-                      My Account
+                      {user.role === "member" && !hasActiveMembership
+                        ? "Choose a Membership Plan"
+                        : "My Account"}
                     </Link>
 
                     <button
@@ -530,10 +591,12 @@ export default function HomePage() {
               <span>YOUR FITNESS. YOUR NEXT LEVEL.</span>
             </div>
 
-            <h1>
-              BUILD YOUR
-              <span className="hero-highlight">STRONGER</span>
-              TOMORROW<span className="hero-dot">.</span>
+            <h1 className="animated-hero-title">
+              <span className="typing-line typing-first">PUSH YOUR</span>
+              <span className="typing-line typing-second">LIMITS.</span>
+              <span className="gradient-text typing-third">
+                OWN YOUR POWER.
+              </span>
             </h1>
 
             <p className="hero-description">
@@ -720,7 +783,9 @@ export default function HomePage() {
                   </div>
 
                   <div className="trainer-avatar">
-                    <span>{trainer.fullName.charAt(0).toUpperCase()}</span>
+                    <span>
+                      {trainer.fullName.charAt(0).toUpperCase()}
+                    </span>
                     <div className="trainer-avatar-ring" />
                   </div>
 
@@ -761,7 +826,9 @@ export default function HomePage() {
             <div className="plans-grid">
               {data.plans.map((plan, index) => (
                 <article
-                  className={`plan-card reveal ${index === 1 ? "plan-featured" : ""}`}
+                  className={`plan-card reveal ${
+                    index === 1 ? "plan-featured" : ""
+                  }`}
                   key={plan._id}
                 >
                   {index === 1 && (
@@ -798,7 +865,8 @@ export default function HomePage() {
                   </ul>
 
                   <Link
-                    href={`/membership/purchase/${plan._id}`}
+                    href="/signup"
+
                     className="plan-button"
                   >
                     Choose This Plan <FiArrowUpRight />
@@ -817,7 +885,7 @@ export default function HomePage() {
             eyebrow="UPCOMING SESSIONS"
             title="FIND YOUR"
             highlight="RHYTHM."
-            description="Explore scheduled gym classes from our database."
+            description="Explore scheduled gym classes."
           />
 
           {loading ? (
@@ -1194,7 +1262,9 @@ function SectionHeading({
   return (
     <div className="section-heading reveal">
       <SectionEyebrow>{eyebrow}</SectionEyebrow>
-      <h2>{title} <strong>{highlight}</strong></h2>
+      <h2>
+        {title} <strong>{highlight}</strong>
+      </h2>
       <p>{description}</p>
       <div className="heading-line" />
     </div>

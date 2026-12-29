@@ -1,4 +1,3 @@
-
 const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
@@ -33,8 +32,9 @@ const bookingRoutes = require("./routes/bookingRoutes");
 const equipmentRoutes = require("./routes/equipmentRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 
-//public Routes
+// Public routes
 const publicRoutes = require("./routes/publicRoutes");
+
 // Security middleware
 const { csrfProtection } = require("./middleware/csrfMiddleware");
 
@@ -66,6 +66,10 @@ const apiLimiter = rateLimit({
   limit: process.env.NODE_ENV === "production" ? 100 : 1000,
   standardHeaders: "draft-8",
   legacyHeaders: false,
+
+  // Authentication routes use their own limiter
+  skip: (req) => req.path.startsWith("/auth"),
+
   handler: (req, res) => {
     res.status(429).json({
       success: false,
@@ -74,24 +78,9 @@ const apiLimiter = rateLimit({
   },
 });
 
-// 5. Authentication rate limiter
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-  handler: (req, res) => {
-    res.status(429).json({
-      success: false,
-      message: "Too many authentication requests. Please try again later.",
-    });
-  },
-});
-
 app.use("/api", apiLimiter);
-app.use("/api/auth", authLimiter);
 
-// 6. Health check
+// 5. Health check
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
@@ -99,62 +88,63 @@ app.get("/", (req, res) => {
   });
 });
 
-// 7. CSRF token endpoint must be registered before global CSRF protection
+// 6. CSRF token endpoint must be registered before global CSRF protection
 app.use("/api/auth", csrfRoutes);
 
-// 8. Protect all state-changing API requests
+// 7. Protect state-changing API requests
 app.use("/api", csrfProtection);
 
-// 9. Authentication and session routes
+// 8. Authentication and session routes
 app.use("/api/auth", authRoutes);
 app.use("/api/auth", sessionRoutes);
 
-// 10. Password and email verification
+// 9. Password and email verification
 app.use("/api/auth", passwordRoutes);
 app.use("/api/auth", emailVerificationRoutes);
 
-// 11. User and admin management
+// 10. User and admin management
 app.use("/api/users", userRoutes);
 app.use("/api/admin", adminRoutes);
 
-// 12. Attendance
+// 11. Attendance
 app.use("/api/attendance", attendanceRoutes);
 
-// 13. Workout management
+// 12. Workout management
 app.use("/api/workouts", workoutRoutes);
 
-// 14. Progress
+// 13. Progress
 app.use("/api/progress", progressRoutes);
 
-// 15. Notifications
+// 14. Notifications
 app.use("/api/notifications", notificationRoutes);
 
-// 16. Trainer management
+// 15. Trainer management
 app.use("/api/trainers", trainerRoutes);
 app.use("/api/trainer-assignments", trainerAssignmentRoutes);
 
-// 17. Member management
+// 16. Member management
 app.use("/api/members", memberRoutes);
 
-// 18. Membership management
+// 17. Membership management
 app.use("/api/membership-plans", membershipPlanRoutes);
 app.use("/api/memberships", membershipRoutes);
 
-// 19. Nutrition
+// 18. Nutrition
 app.use("/api/nutrition", nutritionRoutes);
 
-// 20. Payments
+// 19. Payments
 app.use("/api/payments", paymentRoutes);
 
-// 21. Gym classes and bookings
+// 20. Gym classes and bookings
 app.use("/api/classes", gymClassRoutes);
 app.use("/api/bookings", bookingRoutes);
 
-// 22. Equipment
+// 21. Equipment
 app.use("/api/equipment", equipmentRoutes);
 
-// Public homepage data (read-only)
+// 22. Public homepage data
 app.use("/api/public", publicRoutes);
+
 // 23. Admin dashboard
 app.use("/api/dashboard", dashboardRoutes);
 

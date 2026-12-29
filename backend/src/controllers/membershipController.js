@@ -4,11 +4,11 @@ const mongoose = require("mongoose");
 const Membership = require("../models/membership");
 const MembershipPlan = require("../models/membershipPlan");
 const User = require("../models/user");
+const Payment = require("../models/payment");
+const MembershipUpgrade = require("../models/membershipUpgrade");
+const MembershipRenewal = require("../models/membershipRenewal");
 
-const {
-    createNotification
-} = require("../services/notificationService");
-
+const { createNotification } = require("../services/notificationService");
 const sendEmail = require("../services/emailService");
 
 // =====================================
@@ -24,7 +24,6 @@ const notifyMembershipEvent = async ({
     emailSubject,
     emailMessage
 }) => {
-    // In-app notification
     try {
         await createNotification({
             recipient: member._id,
@@ -34,13 +33,9 @@ const notifyMembershipEvent = async ({
             relatedId: membership._id
         });
     } catch (error) {
-        console.error(
-            "Membership in-app notification error:",
-            error.message
-        );
+        console.error("Membership notification error:", error.message);
     }
 
-    // Email notification
     try {
         if (member.email) {
             await sendEmail({
@@ -50,10 +45,7 @@ const notifyMembershipEvent = async ({
             });
         }
     } catch (error) {
-        console.error(
-            "Membership email notification error:",
-            error.message
-        );
+        console.error("Membership email error:", error.message);
     }
 };
 
@@ -78,102 +70,129 @@ const updateExpiryStatus = async (membership) => {
 // =====================================
 
 const assignMembership = async (req, res) => {
+    const { memberId, planId } = req.body;
+
+    if (
+        !mongoose.Types.ObjectId.isValid(memberId) ||
+        !mongoose.Types.ObjectId.isValid(planId)
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid member or membership plan ID."
+        });
+    }
+
+    const session = await mongoose.startSession();
+
     try {
-        const { memberId, planId } = req.body;
+        let createdMembership;
+        let createdPayment;
 
-        // Validate member
-        const member = await User.findById(memberId);
+        await session.withTransaction(async () => {
+            const member = await User.findOne({
+                _id: memberId,
+                role: "member",
+                isActive: true
+            }).session(session);
 
-        if (!member || member.role !== "member") {
-            return res.status(404).json({
-                success: false,
-                message: "Member not found"
-            });
-        }
+            if (!member) {
+                throw new Error("Active member account not found.");
+            }
 
-        // Validate membership plan
-        const plan = await MembershipPlan.findById(planId);
+            const plan = await MembershipPlan.findOne({
+                _id: planId,
+                status: "Active"
+            }).session(session);
 
-        if (!plan || plan.status !== "Active") {
-            return res.status(404).json({
-                success: false,
-                message: "Active membership plan not found"
-            });
-        }
+            if (!plan) {
+                throw new Error("Selected membership plan is not active.");
+            }
 
-        // Update expired memberships
-        const existingMemberships = await Membership.find({
-            member: memberId,
-            status: "Active"
+            if (
+                !Number.isFinite(Number(plan.price)) ||
+                Number(plan.price) <= 0 ||
+                !Number.isInteger(Number(plan.durationDays)) ||
+                Number(plan.durationDays) < 1
+            ) {
+                throw new Error("Membership plan has invalid price or duration.");
+            }
+
+            const existingActive = await Membership.findOne({
+                member: memberId,
+                status: "Active"
+            }).session(session);
+
+            if (existingActive) {
+                throw new Error("This member already has an active membership.");
+            }
+
+            const existingPending = await Membership.findOne({
+                member: memberId,
+                status: "Pending"
+            }).session(session);
+
+            if (existingPending) {
+                throw new Error(
+                    "This member already has a pending membership payment."
+                );
+            }
+
+            const now = new Date();
+
+            const provisionalEndDate = new Date(now);
+            provisionalEndDate.setDate(
+                provisionalEndDate.getDate() + Number(plan.durationDays)
+            );
+
+            const [membership] = await Membership.create(
+                [{
+                    member: memberId,
+                    plan: planId,
+                    startDate: now,
+                    endDate: provisionalEndDate,
+                    status: "Pending"
+                }],
+                { session }
+            );
+
+            const [payment] = await Payment.create(
+                [{
+                    member: memberId,
+                    membership: membership._id,
+                    paymentType: "Membership",
+                    totalAmount: Number(plan.price),
+                    discount: 0,
+                    finalAmount: Number(plan.price),
+                    status: "Pending",
+                    transactions: [],
+                    refunds: []
+                }],
+                { session }
+            );
+
+            createdMembership = membership;
+            createdPayment = payment;
         });
 
-        for (const existing of existingMemberships) {
-            await updateExpiryStatus(existing);
-        }
-
-        // Prevent overlapping active memberships
-        const activeMembership = await Membership.findOne({
-            member: memberId,
-            status: "Active"
-        });
-
-        if (activeMembership) {
-            return res.status(409).json({
-                success: false,
-                message: "Member already has an active membership"
-            });
-        }
-
-        // Calculate dates
-        const startDate = new Date();
-        const endDate = new Date(startDate);
-
-        endDate.setDate(
-            endDate.getDate() + plan.durationDays
-        );
-
-        // Create membership
-        const membership = await Membership.create({
-            member: memberId,
-            plan: planId,
-            startDate,
-            endDate
-        });
-
-        // Send notifications
-        const formattedStartDate = startDate.toLocaleDateString("en-PK");
-        const formattedEndDate = endDate.toLocaleDateString("en-PK");
-
-        await notifyMembershipEvent({
-            member,
-            plan,
-            membership,
-            type: "membership_assigned",
-            title: "Membership Activated",
-            message: `Your ${plan.name} membership has been activated successfully.`,
-            emailSubject: "Your GymFlow Membership Is Activated!",
-            emailMessage:
-                `Hello ${member.name},\n\n` +
-                `Welcome to GymFlow!\n\n` +
-                `Your membership has been successfully activated.\n\n` +
-                `Membership Plan: ${plan.name}\n` +
-                `Start Date: ${formattedStartDate}\n` +
-                `Expiry Date: ${formattedEndDate}\n` +
-                `Status: Active\n\n` +
-                `Thank you for choosing GymFlow!`
-        });
-
-        res.status(201).json({
+        return res.status(201).json({
             success: true,
-            message: "Membership assigned successfully",
-            membership
+            message: "Membership created. Full payment is required for activation.",
+            data: {
+                membership: createdMembership,
+                payment: createdPayment
+            }
         });
 
     } catch (error) {
-        res.status(400).json({
+        console.error("Assign membership error:", error);
+
+        return res.status(400).json({
             success: false,
-            message: error.message
+            message: error.message || "Unable to create membership."
         });
+
+    } finally {
+        await session.endSession();
     }
 };
 
@@ -192,14 +211,14 @@ const getAllMemberships = async (req, res) => {
             await updateExpiryStatus(membership);
         }
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             count: memberships.length,
             memberships
         });
 
     } catch (error) {
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: error.message
         });
@@ -221,7 +240,6 @@ const getMemberMemberships = async (req, res) => {
             });
         }
 
-        // Members can only access their own memberships
         if (
             req.user.role === "member" &&
             req.user._id.toString() !== memberId
@@ -235,7 +253,7 @@ const getMemberMemberships = async (req, res) => {
         if (!["admin", "member"].includes(req.user.role)) {
             return res.status(403).json({
                 success: false,
-                message: "You do not have permission to view memberships"
+                message: "You do not have permission"
             });
         }
 
@@ -249,14 +267,14 @@ const getMemberMemberships = async (req, res) => {
             await updateExpiryStatus(membership);
         }
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             count: memberships.length,
             memberships
         });
 
     } catch (error) {
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: error.message
         });
@@ -268,6 +286,152 @@ const getMemberMemberships = async (req, res) => {
 // =====================================
 
 const renewMembership = async (req, res) => {
+    const session = await mongoose.startSession();
+
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid membership ID"
+            });
+        }
+
+        let createdRenewalId;
+
+        await session.withTransaction(async () => {
+            const membership = await Membership.findById(id).session(session);
+
+            if (!membership) {
+                throw new Error("Membership not found");
+            }
+
+            if (membership.status === "Cancelled") {
+                throw new Error("Cancelled membership cannot be renewed");
+            }
+
+            const pendingUpgrade = await MembershipUpgrade.findOne({
+                membership: membership._id,
+                status: "Pending"
+            }).session(session);
+
+            if (pendingUpgrade) {
+                throw new Error(
+                    "Resolve the pending upgrade before renewing"
+                );
+            }
+
+            const pendingRenewal = await MembershipRenewal.findOne({
+                membership: membership._id,
+                status: "Pending"
+            }).session(session);
+
+            if (pendingRenewal) {
+                throw new Error(
+                    "A pending renewal already exists for this membership"
+                );
+            }
+
+            const plan = await MembershipPlan.findOne({
+                _id: membership.plan,
+                status: "Active"
+            }).session(session);
+
+            if (!plan) {
+                throw new Error("Membership plan is unavailable");
+            }
+
+            if (
+                !Number.isFinite(plan.price) ||
+                plan.price <= 0 ||
+                !Number.isInteger(plan.durationDays) ||
+                plan.durationDays < 1
+            ) {
+                throw new Error("Membership plan price or duration is invalid");
+            }
+
+            const member = await User.findById(
+                membership.member
+            ).session(session);
+
+            if (!member || member.role !== "member") {
+                throw new Error("Membership member not found");
+            }
+
+            const amount = Number(Number(plan.price).toFixed(2));
+
+            const [renewal] = await MembershipRenewal.create(
+                [{
+                    member: membership.member,
+                    membership: membership._id,
+                    plan: plan._id,
+                    amount,
+                    durationDays: plan.durationDays,
+                    originalEndDate: membership.endDate,
+                    status: "Pending"
+                }],
+                { session }
+            );
+
+            const [payment] = await Payment.create(
+                [{
+                    member: membership.member,
+                    membership: membership._id,
+                    paymentType: "Renewal",
+                    renewalRequest: renewal._id,
+                    totalAmount: amount,
+                    discount: 0,
+                    finalAmount: amount,
+                    status: "Pending",
+                    transactions: [],
+                    refunds: []
+                }],
+                { session }
+            );
+
+            renewal.payment = payment._id;
+            await renewal.save({ session });
+
+            createdRenewalId = renewal._id;
+        });
+
+        const result = await MembershipRenewal.findById(createdRenewalId)
+            .populate("member", "name email")
+            .populate("plan", "name price durationDays")
+            .populate("membership", "startDate endDate status")
+            .populate("payment");
+
+        return res.status(201).json({
+            success: true,
+            message:
+                "Renewal payment created. Record the full payment to renew membership.",
+            data: {
+                renewal: result,
+                payment: result.payment
+            }
+        });
+
+    } catch (error) {
+        console.error("Membership renewal request error:", error);
+
+        return res.status(error.code === 11000 ? 409 : 400).json({
+            success: false,
+            message: error.code === 11000
+                ? "A pending renewal already exists for this membership"
+                : error.message
+        });
+
+    } finally {
+        await session.endSession();
+    }
+};
+
+// =====================================
+// CANCEL MEMBERSHIP
+// =====================================
+
+const cancelMembership = async (req, res) => {
     try {
         const membership = await Membership.findById(req.params.id);
 
@@ -278,21 +442,27 @@ const renewMembership = async (req, res) => {
             });
         }
 
-        if (membership.status === "Cancelled") {
-            return res.status(400).json({
+        const pendingUpgrade = await MembershipUpgrade.findOne({
+            membership: membership._id,
+            status: "Pending"
+        });
+
+        if (pendingUpgrade) {
+            return res.status(409).json({
                 success: false,
-                message: "Cancelled membership cannot be renewed"
+                message: "Resolve the pending upgrade before cancelling"
             });
         }
 
-        const plan = await MembershipPlan.findById(
-            membership.plan
-        );
+        const pendingRenewal = await MembershipRenewal.findOne({
+            membership: membership._id,
+            status: "Pending"
+        });
 
-        if (!plan || plan.status !== "Active") {
-            return res.status(400).json({
+        if (pendingRenewal) {
+            return res.status(409).json({
                 success: false,
-                message: "Membership plan is unavailable"
+                message: "Resolve the pending renewal payment before cancelling"
             });
         }
 
@@ -305,113 +475,14 @@ const renewMembership = async (req, res) => {
             });
         }
 
-        const now = new Date();
-        const previousEndDate = new Date(membership.endDate);
-
-        const newStartDate =
-            previousEndDate > now ? previousEndDate : now;
-
-        const newEndDate = new Date(newStartDate);
-
-        newEndDate.setDate(
-            newEndDate.getDate() + plan.durationDays
-        );
-
-        // Save renewal history
-        membership.renewalHistory.push({
-            renewedAt: now,
-            previousEndDate,
-            newEndDate
-        });
-
-        membership.startDate =
-            membership.startDate || now;
-
-              membership.endDate = newEndDate;
-        membership.status = "Active";
-
-        // Reset expiry tracking after renewal
-        membership.expiryReminderEmailSent = false;
-        membership.expiryReminderNotificationSent = false;
-        membership.expiryEmailSent = false;
-        membership.expiryNotificationSent = false;
-        membership.expiryNotificationSentAt = null;
-
-        await membership.save();
-
-        // Send notifications
-        const formattedEndDate =
-            newEndDate.toLocaleDateString("en-PK");
-
-        await notifyMembershipEvent({
-            member,
-            plan,
-            membership,
-            type: "membership_renewed",
-            title: "Membership Renewed",
-            message: `Your ${plan.name} membership has been renewed successfully.`,
-            emailSubject: "Your GymFlow Membership Has Been Renewed!",
-            emailMessage:
-                `Hello ${member.name},\n\n` +
-                `Your GymFlow membership has been successfully renewed.\n\n` +
-                `Membership Plan: ${plan.name}\n` +
-                `New Expiry Date: ${formattedEndDate}\n` +
-                `Status: Active\n\n` +
-                `Thank you for staying with GymFlow!`
-        });
-
-        res.status(200).json({
-            success: true,
-            message: "Membership renewed successfully",
-            membership
-        });
-
-    } catch (error) {
-        res.status(400).json({
-            success: false,
-            message: error.message
-        });
-    }
-};
-
-// =====================================
-// CANCEL MEMBERSHIP
-// =====================================
-
-const cancelMembership = async (req, res) => {
-    try {
-        const membership = await Membership.findById(
-            req.params.id
-        );
-
-        if (!membership) {
-            return res.status(404).json({
-                success: false,
-                message: "Membership not found"
-            });
-        }
-
-        const member = await User.findById(membership.member);
-
-        if (!member) {
-            return res.status(404).json({
-                success: false,
-                message: "Membership member not found"
-            });
-        }
-
-        const plan = await MembershipPlan.findById(
-            membership.plan
-        );
+        const plan = await MembershipPlan.findById(membership.plan);
 
         membership.status = "Cancelled";
 
         await membership.save();
 
-        // Send notifications
         await notifyMembershipEvent({
             member,
-            plan,
             membership,
             type: "membership_cancelled",
             title: "Membership Cancelled",
@@ -422,20 +493,199 @@ const cancelMembership = async (req, res) => {
                 `Your GymFlow membership has been cancelled.\n\n` +
                 `Membership Plan: ${plan?.name || "GymFlow Membership"}\n` +
                 `Status: Cancelled\n\n` +
-                `If you have questions, please contact GymFlow administration.`
+                `Please contact GymFlow administration if you have questions.`
         });
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             message: "Membership cancelled successfully",
             membership
         });
 
     } catch (error) {
-        res.status(400).json({
+        return res.status(400).json({
             success: false,
             message: error.message
         });
+    }
+};
+
+// =====================================
+// ADMIN: CREATE MEMBERSHIP UPGRADE
+// =====================================
+
+const createMembershipUpgrade = async (req, res) => {
+    const session = await mongoose.startSession();
+
+    try {
+        const { newPlanId } = req.body;
+        const { id: membershipId } = req.params;
+
+        if (
+            !mongoose.Types.ObjectId.isValid(membershipId) ||
+            !mongoose.Types.ObjectId.isValid(newPlanId)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid membership or plan ID"
+            });
+        }
+
+        let createdUpgradeId;
+
+        await session.withTransaction(async () => {
+            const membership = await Membership.findById(
+                membershipId
+            ).session(session);
+
+            if (!membership) {
+                throw new Error("Membership not found");
+            }
+
+            if (
+                membership.status !== "Active" ||
+                new Date(membership.endDate) <= new Date()
+            ) {
+                throw new Error("Only active memberships can be upgraded");
+            }
+
+            const pendingRenewal = await MembershipRenewal.findOne({
+                membership: membership._id,
+                status: "Pending"
+            }).session(session);
+
+            if (pendingRenewal) {
+                throw new Error(
+                    "Resolve the pending renewal before upgrading"
+                );
+            }
+
+            const pendingUpgrade = await MembershipUpgrade.findOne({
+                membership: membership._id,
+                status: "Pending"
+            }).session(session);
+
+            if (pendingUpgrade) {
+                throw new Error("A pending upgrade already exists");
+            }
+
+            const [oldPlan, newPlan] = await Promise.all([
+                MembershipPlan.findById(membership.plan).session(session),
+                MembershipPlan.findOne({
+                    _id: newPlanId,
+                    status: "Active"
+                }).session(session)
+            ]);
+
+            if (!oldPlan || !newPlan) {
+                throw new Error("Current or selected plan is unavailable");
+            }
+
+            if (oldPlan._id.toString() === newPlan._id.toString()) {
+                throw new Error("Member already has this plan");
+            }
+
+            if (
+                !Number.isFinite(oldPlan.price) ||
+                !Number.isFinite(newPlan.price) ||
+                !Number.isFinite(oldPlan.durationDays) ||
+                !Number.isFinite(newPlan.durationDays) ||
+                oldPlan.durationDays <= 0 ||
+                newPlan.durationDays <= 0
+            ) {
+                throw new Error("Invalid membership plan pricing");
+            }
+
+            const now = new Date();
+            const originalEndDate = new Date(membership.endDate);
+
+            const remainingDays = Math.ceil(
+                (originalEndDate.getTime() - now.getTime()) /
+                (1000 * 60 * 60 * 24)
+            );
+
+            if (remainingDays <= 0) {
+                throw new Error("Membership has expired");
+            }
+
+            const oldDailyRate = oldPlan.price / oldPlan.durationDays;
+            const newDailyRate = newPlan.price / newPlan.durationDays;
+
+            if (newDailyRate <= oldDailyRate) {
+                throw new Error("Only a higher-value plan can be selected");
+            }
+
+            const amount = Number(
+                ((newDailyRate - oldDailyRate) * remainingDays).toFixed(2)
+            );
+
+            if (!Number.isFinite(amount) || amount < 0.01) {
+                throw new Error("Calculated upgrade amount is invalid");
+            }
+
+            const [upgrade] = await MembershipUpgrade.create(
+                [{
+                    member: membership.member,
+                    membership: membership._id,
+                    oldPlan: oldPlan._id,
+                    newPlan: newPlan._id,
+                    amount,
+                    remainingDays,
+                    oldDailyRate,
+                    newDailyRate,
+                    originalEndDate,
+                    status: "Pending"
+                }],
+                { session }
+            );
+
+            const [payment] = await Payment.create(
+                [{
+                    member: membership.member,
+                    membership: membership._id,
+                    paymentType: "Upgrade",
+                    upgradeRequest: upgrade._id,
+                    totalAmount: amount,
+                    discount: 0,
+                    finalAmount: amount,
+                    status: "Pending",
+                    transactions: [],
+                    refunds: []
+                }],
+                { session }
+            );
+
+            upgrade.payment = payment._id;
+            await upgrade.save({ session });
+
+            createdUpgradeId = upgrade._id;
+        });
+
+        const result = await MembershipUpgrade.findById(createdUpgradeId)
+            .populate("member", "name email")
+            .populate("oldPlan", "name price durationDays")
+            .populate("newPlan", "name price durationDays")
+            .populate("membership", "startDate endDate status")
+            .populate("payment");
+
+        return res.status(201).json({
+            success: true,
+            message: "Upgrade created. Record payment to activate the new plan.",
+            data: result
+        });
+
+    } catch (error) {
+        console.error("Admin membership upgrade error:", error);
+
+        return res.status(error.code === 11000 ? 409 : 400).json({
+            success: false,
+            message: error.code === 11000
+                ? "A pending upgrade already exists"
+                : error.message
+        });
+
+    } finally {
+        await session.endSession();
     }
 };
 
@@ -448,5 +698,6 @@ module.exports = {
     getAllMemberships,
     getMemberMemberships,
     renewMembership,
-    cancelMembership
+    cancelMembership,
+    createMembershipUpgrade
 };

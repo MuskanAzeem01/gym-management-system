@@ -1,4 +1,3 @@
-
 const express = require("express");
 
 const {
@@ -6,7 +5,8 @@ const {
     getAllMemberships,
     getMemberMemberships,
     renewMembership,
-    cancelMembership
+    cancelMembership,
+    createMembershipUpgrade
 } = require("../controllers/membershipController");
 
 const {
@@ -19,23 +19,47 @@ const router = express.Router();
 // All membership routes require authentication
 router.use(protect);
 
-// Admin: Assign membership
-router.post("/assign", authorize("admin"), assignMembership);
+// =====================================
+// ADMIN ROUTES
+// =====================================
 
-// Admin: View all memberships
-router.get("/", authorize("admin"), getAllMemberships);
+router.post(
+    "/assign",
+    authorize("admin"),
+    assignMembership
+);
 
-// Admin or Member: View memberships
+router.get(
+    "/",
+    authorize("admin"),
+    getAllMemberships
+);
+
+router.post(
+    "/:id/upgrade",
+    authorize("admin"),
+    createMembershipUpgrade
+);
+
+router.patch(
+    "/:id/renew",
+    authorize("admin"),
+    renewMembership
+);
+
+router.patch(
+    "/:id/cancel",
+    authorize("admin"),
+    cancelMembership
+);
+
+// =====================================
+// MEMBER / ADMIN ROUTES
+// =====================================
+
 router.get(
     "/member/:memberId",
     authorize("admin", "member"),
     getMemberMemberships
 );
-
-// Admin: Renew membership
-router.patch("/:id/renew", authorize("admin"), renewMembership);
-
-// Admin: Cancel membership
-router.patch("/:id/cancel", authorize("admin"), cancelMembership);
-
 module.exports = router;

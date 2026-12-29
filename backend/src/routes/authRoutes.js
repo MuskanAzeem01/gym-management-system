@@ -1,27 +1,20 @@
-
 const express = require("express");
-
 const router = express.Router();
 
 const {
-    signup,
-    login,
-    getCurrentUser,
-    refresh,
-    logout
+  signup,
+  login,
+  getCurrentUser,
 } = require("../controllers/authController");
 
 const { protect } = require("../middleware/authMiddleware");
+const { authLimiter } = require("../middleware/rateLimiters");
 
-// Public routes
-router.post("/signup", signup);
-router.post("/login", login);
-// Refresh access token
-router.post("/refresh", refresh);
+// Public authentication routes
+router.post("/signup", authLimiter, signup);
+router.post("/login", authLimiter, login);
+
 // Protected current-user route
 router.get("/me", protect, getCurrentUser);
-
-// Logout route
-router.post("/logout", logout);
 
 module.exports = router;
