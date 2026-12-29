@@ -28,7 +28,6 @@ import {
   FiChevronDown,
 } from "react-icons/fi";
 
-
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
@@ -117,7 +116,6 @@ export default function HomePage() {
   const [authError, setAuthError] = useState("");
   const [hasActiveMembership, setHasActiveMembership] = useState(false);
 
-
   // Contact form state
   const [contactLoading, setContactLoading] = useState(false);
 
@@ -133,6 +131,7 @@ export default function HomePage() {
     type: "success" | "error";
     message: string;
   } | null>(null);
+
   // Load homepage data
   useEffect(() => {
     let active = true;
@@ -201,6 +200,7 @@ export default function HomePage() {
         setAuthError("");
 
         const response = await api.get("/auth/me");
+
         const authenticatedUser: AuthUser | undefined =
           response.data?.user;
 
@@ -240,9 +240,13 @@ export default function HomePage() {
             );
           });
 
-          if (active) setHasActiveMembership(activeMembership);
+          if (active) {
+            setHasActiveMembership(activeMembership);
+          }
         } catch {
-          if (active) setHasActiveMembership(false);
+          if (active) {
+            setHasActiveMembership(false);
+          }
         }
       } catch {
         if (active) {
@@ -250,7 +254,9 @@ export default function HomePage() {
           setHasActiveMembership(false);
         }
       } finally {
-        if (active) setProfileLoading(false);
+        if (active) {
+          setProfileLoading(false);
+        }
       }
     };
 
@@ -289,9 +295,28 @@ export default function HomePage() {
     return () => observer.disconnect();
   }, [loading, data.trainers, data.plans, data.classes]);
 
-  const closeMenu = () => setMenuOpen(false);
+  // Close mobile navigation
+  const closeMenu = () => {
+    setMenuOpen(false);
+  };
 
-  // Role-based dashboard destination
+  // Membership navigation
+  const handleMembershipNavigation = () => {
+    closeMenu();
+    setProfileMenuOpen(false);
+
+    if (!user) {
+      router.push("/login?redirect=plans");
+      return;
+    }
+
+    document.getElementById("plans")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
+
+  // Role-based profile destination
   const getProfileLink = () => {
     if (!user) return "/login";
 
@@ -303,7 +328,7 @@ export default function HomePage() {
         return "/trainer";
 
       case "member":
-        return hasActiveMembership ? "/dashboard" : "#plans";
+        return "/account";
 
       default:
         return "/";
@@ -314,10 +339,10 @@ export default function HomePage() {
   const handleLogout = async () => {
     if (loggingOut) return;
 
-    try {
-      setLoggingOut(true);
-      setAuthError("");
+    setLoggingOut(true);
+    setAuthError("");
 
+    try {
       await api.post("/auth/logout");
 
       setUser(null);
@@ -339,6 +364,7 @@ export default function HomePage() {
       setLoggingOut(false);
     }
   };
+
   // Contact form submission
   const handleContactSubmit = async (
     e: FormEvent<HTMLFormElement>
@@ -349,7 +375,6 @@ export default function HomePage() {
       setContactLoading(true);
       setContactNotice(null);
 
-      // Get CSRF token
       const csrfResponse = await api.get("/auth/csrf-token");
       const csrfToken = csrfResponse.data.csrfToken;
 
@@ -357,7 +382,6 @@ export default function HomePage() {
         throw new Error("Unable to initialize request security.");
       }
 
-      // Submit contact form
       const response = await api.post(
         "/public/contact",
         contactForm,
@@ -422,6 +446,7 @@ export default function HomePage() {
           </Link>
 
           <button
+            type="button"
             className="mobile-menu-button"
             onClick={() => setMenuOpen(!menuOpen)}
             aria-label={menuOpen ? "Close navigation" : "Open navigation"}
@@ -438,7 +463,17 @@ export default function HomePage() {
             <a href="#home" onClick={closeMenu}>Home</a>
             <a href="#about" onClick={closeMenu}>About</a>
             <a href="#trainers" onClick={closeMenu}>Trainers</a>
-            <a href="#plans" onClick={closeMenu}>Membership</a>
+
+            <a
+              href={user ? "#plans" : "/login?redirect=plans"}
+              onClick={(e) => {
+                e.preventDefault();
+                handleMembershipNavigation();
+              }}
+            >
+              Membership
+            </a>
+
             <a href="#classes" onClick={closeMenu}>Classes</a>
             <a href="#contact" onClick={closeMenu}>Contact</a>
 
@@ -456,11 +491,38 @@ export default function HomePage() {
                     <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary font-bold text-white">
                       {user.name?.trim().charAt(0).toUpperCase() || "U"}
                     </span>
-                    <span className="max-w-45 truncate text-sm font-semibold">
 
+                    <span className="max-w-45 truncate text-sm font-semibold">
                       {user.name}
                     </span>
                   </Link>
+
+                  {user.role === "member" && (
+                    <>
+                      <Link
+                        href="/account"
+                        onClick={closeMenu}
+                        className="nav-login"
+                      >
+                        <FiUser /> My Profile
+                      </Link>
+
+                      <a
+                        href="#plans"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handleMembershipNavigation();
+                        }}
+                        className="nav-login"
+                      >
+                        <FiAward />
+                        {hasActiveMembership
+                          ? "Renew Membership"
+                          : "Choose Membership"}
+                      </a>
+                    </>
+                  )}
+
                   <button
                     type="button"
                     onClick={handleLogout}
@@ -470,6 +532,7 @@ export default function HomePage() {
                     <FiLogOut />
                     {loggingOut ? "Logging out..." : "Logout"}
                   </button>
+
                   {authError && (
                     <p className="text-xs text-red-400">{authError}</p>
                   )}
@@ -510,8 +573,8 @@ export default function HomePage() {
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
                     {user.name?.trim().charAt(0).toUpperCase() || "U"}
                   </span>
-                 <span className="max-w-32.5 truncate text-sm font-semibold">
 
+                  <span className="max-w-32.5 truncate text-sm font-semibold">
                     {user.name}
                   </span>
 
@@ -528,6 +591,7 @@ export default function HomePage() {
                       <p className="mt-1 break-all text-xs text-muted">
                         {user.email}
                       </p>
+
                       <p className="mt-2 text-xs capitalize text-muted">
                         {user.role}
                       </p>
@@ -539,10 +603,26 @@ export default function HomePage() {
                       className="flex items-center gap-3 px-4 py-3 text-sm text-foreground transition hover:bg-background"
                     >
                       <FiUser />
-                      {user.role === "member" && !hasActiveMembership
-                        ? "Choose a Membership Plan"
-                        : "My Account"}
+                      {user.role === "member"
+                        ? "My Profile"
+                        : "My Dashboard"}
                     </Link>
+
+                    {user.role === "member" && (
+                      <a
+                        href="#plans"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handleMembershipNavigation();
+                        }}
+                        className="flex items-center gap-3 px-4 py-3 text-sm text-foreground transition hover:bg-background"
+                      >
+                        <FiAward />
+                        {hasActiveMembership
+                          ? "Renew Membership"
+                          : "Choose Membership"}
+                      </a>
+                    )}
 
                     <button
                       type="button"
@@ -865,8 +945,13 @@ export default function HomePage() {
                   </ul>
 
                   <Link
-                    href="/signup"
-
+                    href={
+                      user
+                        ? `/membership/purchase/${plan._id}`
+                        : `/login?redirect=${encodeURIComponent(
+                            `/membership/purchase/${plan._id}`
+                          )}`
+                    }
                     className="plan-button"
                   >
                     Choose This Plan <FiArrowUpRight />
