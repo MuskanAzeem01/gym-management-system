@@ -1,9 +1,9 @@
-
 const mongoose = require("mongoose");
 const User = require("../models/user");
 const Trainer = require("../models/trainer");
 const TrainerAssignment = require("../models/trainerAssignment");
 const NutritionPlan = require("../models/nutritionPlan");
+const { createNotification } = require("../services/notificationService");
 
 // Get trainer document using logged-in user's email
 const getTrainer = async (user) => {
@@ -155,6 +155,19 @@ const createNutritionPlan = async (req, res) => {
         const populatedPlan = await NutritionPlan.findById(plan._id)
             .populate("trainer", "fullName email")
             .populate("member", "name email phone");
+
+        // Notify the member that their trainer has assigned a nutrition plan.
+        try {
+            await createNotification({
+                recipient: memberExists._id,
+                type: "nutrition_assigned",
+                title: "New Nutrition Plan Assigned",
+                message: `${trainer.fullName || "Your trainer"} has assigned you a nutrition plan. Open My Nutrition to view your meals and daily targets.`,
+                relatedId: plan._id
+            });
+        } catch (notificationError) {
+            console.error("Nutrition assignment notification failed:", notificationError);
+        }
 
         return res.status(201).json({
             success: true,
@@ -316,6 +329,19 @@ const updateNutritionPlan = async (req, res) => {
         const updatedPlan = await NutritionPlan.findById(plan._id)
             .populate("member", "name email phone")
             .populate("trainer", "fullName email");
+
+        // Notify the member when their trainer updates the nutrition plan.
+        try {
+            await createNotification({
+                recipient: plan.member,
+                type: "nutrition_updated",
+                title: "Nutrition Plan Updated",
+                message: `${trainer.fullName || "Your trainer"} has updated your nutrition plan. View the latest meals and targets in My Nutrition.`,
+                relatedId: plan._id
+            });
+        } catch (notificationError) {
+            console.error("Nutrition update notification failed:", notificationError);
+        }
 
         return res.status(200).json({
             success: true,

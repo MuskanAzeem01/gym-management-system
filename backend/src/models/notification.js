@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 
 const notificationSchema = new mongoose.Schema(
@@ -14,6 +13,8 @@ const notificationSchema = new mongoose.Schema(
             type: String,
             enum: [
                 "workout_assigned",
+                "nutrition_assigned",
+                "nutrition_updated",
                 "attendance_check_in",
                 "attendance_check_out",
                 "membership_assigned",

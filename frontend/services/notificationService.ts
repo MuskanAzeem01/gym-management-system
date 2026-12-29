@@ -7,6 +7,8 @@ import { apiRequest } from "@/services/api";
 
 export type NotificationType =
   | "workout_assigned"
+  | "nutrition_assigned"
+  | "nutrition_updated"
   | "attendance_check_in"
   | "attendance_check_out"
   | "membership_assigned"
