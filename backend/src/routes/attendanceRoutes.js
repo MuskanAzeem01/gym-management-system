@@ -22,6 +22,8 @@ const {
     authorize
 } = require("../middleware/authMiddleware");
 
+const requireActiveMembership = require("../middleware/requireActiveMembership");
+
 const router = express.Router();
 
 // All attendance routes require authentication
@@ -29,11 +31,13 @@ router.use(protect);
 
 // =====================================
 // MEMBER ATTENDANCE HISTORY
+// MEMBER + ACTIVE MEMBERSHIP REQUIRED
 // =====================================
 
 router.get(
     "/my-history",
     authorize("member"),
+    requireActiveMembership,
     getMyAttendanceHistory
 );
 
@@ -50,18 +54,20 @@ router.post(
 
 // =====================================
 // QR CHECK-IN
-// MEMBER ONLY
+// MEMBER + ACTIVE MEMBERSHIP REQUIRED
 // =====================================
 
 router.post(
     "/qr-check-in",
     authorize("member"),
+    requireActiveMembership,
     qrCheckInController
 );
 
 // =====================================
 // QR CHECK-OUT
 // MEMBER ONLY
+// ACTIVE MEMBERSHIP NOT REQUIRED
 // =====================================
 
 router.post(

@@ -8,11 +8,21 @@ import { apiRequest } from "@/services/api";
 export type NotificationType =
   | "workout_assigned"
   | "attendance_check_in"
-  | "attendance_check_out";
+  | "attendance_check_out"
+  | "membership_assigned"
+  | "membership_renewed"
+  | "membership_cancelled"
+  | "membership_expiring"
+  | "membership_expired"
+  | "admin_announcement";
 
 export interface GymNotification {
   _id: string;
-  recipient: string;
+  recipient: string | {
+    _id: string;
+    name: string;
+    email: string;
+  };
   type: NotificationType;
   title: string;
   message: string;
@@ -21,6 +31,18 @@ export interface GymNotification {
   readAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export type NotificationAudience =
+  | "all"
+  | "selected"
+  | "individual";
+
+export interface SendAdminNotificationPayload {
+  title: string;
+  message: string;
+  audience: NotificationAudience;
+  recipientIds?: string[];
 }
 
 // =====================================
@@ -43,6 +65,18 @@ export interface NotificationMutationResponse {
   success: boolean;
   message: string;
   notification?: GymNotification;
+}
+
+export interface AdminNotificationResponse {
+  success: boolean;
+  message: string;
+  recipientCount: number;
+}
+
+export interface AdminNotificationHistoryResponse {
+  success: boolean;
+  count: number;
+  notifications: GymNotification[];
 }
 
 // =====================================
@@ -90,5 +124,31 @@ export function markAllNotificationsAsRead() {
     {
       method: "PATCH",
     }
+  );
+}
+
+// =====================================
+// ADMIN: SEND NOTIFICATION
+// =====================================
+
+export function sendAdminNotification(
+  payload: SendAdminNotificationPayload
+) {
+  return apiRequest<AdminNotificationResponse>(
+    "/notifications/admin/send",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+// =====================================
+// ADMIN: GET NOTIFICATION HISTORY
+// =====================================
+
+export function getAdminNotificationHistory() {
+  return apiRequest<AdminNotificationHistoryResponse>(
+    "/notifications/admin/history"
   );
 }

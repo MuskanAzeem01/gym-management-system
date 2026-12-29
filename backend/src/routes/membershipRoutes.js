@@ -62,5 +62,4 @@ router.get(
     authorize("admin", "member"),
     getMemberMemberships
 );
-
 module.exports = router;

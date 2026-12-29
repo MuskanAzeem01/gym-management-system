@@ -42,13 +42,13 @@ const navigation: NavigationItem[] = [
     },
     {
         label: "Workout Plans",
-        href: "/trainer/workouts",
+        href: "/trainer/workouts/plans",
         description: "Manage workout plans",
         icon: "💪",
     },
     {
         label: "Assign Workouts",
-        href: "/trainer/assign-workouts",
+        href: "/trainer/workouts/assign",
         description: "Assign workouts to members",
         icon: "📋",
     },
@@ -115,6 +115,7 @@ function TrainerSidebarContent({
                             key={item.href}
                             href={item.href}
                             onClick={onNavigate}
+                            aria-current={active ? "page" : undefined}
                             className={`flex items-center gap-3 rounded-xl px-4 py-3 transition ${
                                 active
                                     ? "bg-[#F47738] text-white shadow-lg shadow-orange-950/20"
@@ -127,6 +128,7 @@ function TrainerSidebarContent({
                                 <p className="text-sm font-semibold">
                                     {item.label}
                                 </p>
+
                                 <p
                                     className={`truncate text-xs ${
                                         active
@@ -153,6 +155,7 @@ function TrainerSidebarContent({
                         <p className="truncate text-sm font-semibold text-white">
                             {profile?.name || "Trainer"}
                         </p>
+
                         <p className="truncate text-xs text-[#9CA3AF]">
                             {profile?.email || "Trainer Account"}
                         </p>
@@ -199,12 +202,15 @@ function TrainerLayoutContent({
 
         const verifyTrainer = async () => {
             try {
-                setLoading(true);
-
                 const response = await getMyProfile();
-const user = response.user;
 
                 if (!isMounted) return;
+
+                const user = response?.user;
+
+                if (!user || !user.role) {
+                    throw new Error("Invalid profile response.");
+                }
 
                 if (user.role !== "trainer") {
                     if (user.role === "admin") {
@@ -221,12 +227,13 @@ const user = response.user;
             } catch (error) {
                 if (!isMounted) return;
 
+                console.error("Trainer authentication error:", error);
+
                 if (error instanceof ApiError && error.status === 401) {
                     router.replace("/login");
                     return;
                 }
 
-                console.error("Trainer authentication error:", error);
                 router.replace("/login");
             }
         };
@@ -240,8 +247,6 @@ const user = response.user;
             cancelAnimationFrame(frame);
         };
     }, [router]);
-
-
 
     // Logout
     const handleLogout = useCallback(async () => {
@@ -258,9 +263,7 @@ const user = response.user;
         } catch (error) {
             console.error("Trainer logout error:", error);
 
-            setLogoutError(
-                "Logout failed. Please try again."
-            );
+            setLogoutError("Logout failed. Please try again.");
             setLoggingOut(false);
         }
     }, [loggingOut, router]);
@@ -348,6 +351,7 @@ const user = response.user;
                             <h2 className="text-lg font-bold text-white">
                                 {currentPage}
                             </h2>
+
                             <p className="hidden text-xs text-[#9CA3AF] sm:block">
                                 Welcome to your trainer workspace
                             </p>

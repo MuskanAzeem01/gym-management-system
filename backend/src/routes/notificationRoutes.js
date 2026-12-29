@@ -5,11 +5,14 @@ const {
     getMyNotifications,
     getUnreadNotificationCount,
     markNotificationAsRead,
-    markAllNotificationsAsRead
+    markAllNotificationsAsRead,
+    sendAdminNotification,
+    getAdminNotificationHistory
 } = require("../controllers/notificationController");
 
 const {
-    protect
+    protect,
+    authorize
 } = require("../middleware/authMiddleware");
 
 const router = express.Router();
@@ -17,28 +20,23 @@ const router = express.Router();
 // All notification routes require authentication
 router.use(protect);
 
-// Get notification history
+// Member / authenticated user routes
+router.get("/my", getMyNotifications);
+router.get("/unread-count", getUnreadNotificationCount);
+router.patch("/read-all", markAllNotificationsAsRead);
+router.patch("/:notificationId/read", markNotificationAsRead);
+
+// Admin-only routes
+router.post(
+    "/admin/send",
+    authorize("admin"),
+    sendAdminNotification
+);
+
 router.get(
-    "/my",
-    getMyNotifications
-);
-
-// Get unread notification count
-router.get(
-    "/unread-count",
-    getUnreadNotificationCount
-);
-
-// Mark all notifications as read
-router.patch(
-    "/read-all",
-    markAllNotificationsAsRead
-);
-
-// Mark a single notification as read
-router.patch(
-    "/:notificationId/read",
-    markNotificationAsRead
+    "/admin/history",
+    authorize("admin"),
+    getAdminNotificationHistory
 );
 
 module.exports = router;

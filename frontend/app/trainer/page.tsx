@@ -1,948 +1,387 @@
-﻿
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ApiError } from "@/services/api";
+import { getMyProfile } from "@/services/authService";
+import type { ProfileUser } from "@/types/auth";
 import {
-  AdminTrainer,
-  CreateTrainerPayload,
-  UpdateTrainerPayload,
-  createTrainer,
-  getAllTrainers,
-  verifyTrainerEmailByAdmin,
-  updateTrainer,
-  deactivateTrainer,
-} from "@/services/adminService";
+  getMyAssignedMembers,
+  getWorkoutPlans,
+} from "@/services/workoutService";
 
-const DAYS = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
-];
+export default function TrainerDashboardPage() {
+  const router = useRouter();
 
-const initialFormData = {
-  name: "",
-  email: "",
-  phone: "",
-  password: "",
-  specialization: "",
-  experience: "",
-  salary: "",
-  joiningDate: "",
-  availableDays: [] as string[],
-  startTime: "09:00",
-  endTime: "17:00",
-  availabilityStatus: "Available" as "Available" | "Unavailable",
-  status: "Active" as "Active" | "Inactive",
-};
+  const [user, setUser] = useState<ProfileUser | null>(null);
+  const [memberCount, setMemberCount] = useState(0);
+  const [planCount, setPlanCount] = useState(0);
 
-type TrainerFormData = typeof initialFormData;
-
-export default function TrainersPage() {
-  const [trainers, setTrainers] = useState<AdminTrainer[]>([]);
+  // Starts as true because the dashboard loads as soon as the page mounts.
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-  const [search, setSearch] = useState("");
+  const [error, setError] = useState("");
 
-  const [showForm, setShowForm] = useState(false);
-  const [editingTrainer, setEditingTrainer] = useState<AdminTrainer | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
-
-  const [deactivatingId, setDeactivatingId] = useState("");
-  const [otpValues, setOtpValues] = useState<Record<string, string>>({});
-  const [verifyingTrainerId, setVerifyingTrainerId] = useState("");
-  const [verificationError, setVerificationError] = useState("");
-  const [verificationSuccess, setVerificationSuccess] = useState("");
-
-  const [formData, setFormData] = useState<TrainerFormData>(initialFormData);
-
-  const loadTrainers = useCallback(async () => {
-    setLoadError("");
-
+  // Fetches the dashboard data. State is only updated after the first
+  // request starts, so this is safe to call directly from an effect.
+  const fetchDashboard = useCallback(async () => {
     try {
-      const response = await getAllTrainers();
-      setTrainers(response.trainers);
-    } catch (error) {
-      setLoadError(
-        error instanceof Error ? error.message : "Unable to load trainers."
+      const profileResponse = await getMyProfile();
+      const currentUser = profileResponse.user;
+
+      if (currentUser.role === "admin") {
+        router.replace("/admin/dashboard");
+        return;
+      }
+
+      if (currentUser.role !== "trainer") {
+        router.replace("/dashboard");
+        return;
+      }
+
+      setUser(currentUser);
+
+      const [membersResult, plansResult] = await Promise.allSettled([
+        getMyAssignedMembers(),
+        getWorkoutPlans(),
+      ]);
+
+      const errors: string[] = [];
+
+      if (membersResult.status === "fulfilled") {
+        setMemberCount(membersResult.value.count);
+      } else {
+        errors.push("Unable to load assigned members.");
+      }
+
+      if (plansResult.status === "fulfilled") {
+        setPlanCount(plansResult.value.count);
+      } else {
+        errors.push("Unable to load workout plans.");
+      }
+
+      if (errors.length > 0) {
+        setError(errors.join(" "));
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        router.replace("/login");
+        return;
+      }
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load trainer dashboard."
       );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [router]);
+
+  // Used by the Retry / Try Again buttons.
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    await fetchDashboard();
+  }, [fetchDashboard]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void loadTrainers();
-    }, 0);
+  let active = true;
 
-    return () => window.clearTimeout(timer);
-  }, [loadTrainers]);
-
-  function resetForm() {
-    setFormData(initialFormData);
-    setEditingTrainer(null);
-    setShowForm(false);
-    setFormError("");
-  }
-
-  function handleChange(
-    event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
-  ) {
-    const { name, value } = event.target;
-
-    setFormData((current) => ({
-      ...current,
-      [name]: value,
-    }));
-  }
-
-  function handleDayChange(day: string) {
-    setFormData((current) => ({
-      ...current,
-      availableDays: current.availableDays.includes(day)
-        ? current.availableDays.filter((item) => item !== day)
-        : [...current.availableDays, day],
-    }));
-  }
-
-  function openCreateForm() {
-    setEditingTrainer(null);
-    setFormData(initialFormData);
-    setFormError("");
-    setSuccessMessage("");
-    setShowForm(true);
-  }
-
-  function openEditForm(trainer: AdminTrainer) {
-    setEditingTrainer(trainer);
-    setFormError("");
-    setSuccessMessage("");
-
-    setFormData({
-      ...initialFormData,
-      name: trainer.fullName || trainer.name || "",
-      phone: trainer.phone || "",
-      specialization: trainer.specialization || "",
-      experience:
-        trainer.experience !== null && trainer.experience !== undefined
-          ? String(trainer.experience)
-          : "",
-      salary:
-        trainer.salary !== null && trainer.salary !== undefined
-          ? String(trainer.salary)
-          : "",
-      joiningDate: trainer.joiningDate
-        ? trainer.joiningDate.substring(0, 10)
-        : "",
-      availableDays: trainer.availableDays || [],
-      startTime: trainer.workingHours?.startTime || "09:00",
-      endTime: trainer.workingHours?.endTime || "17:00",
-      availabilityStatus: trainer.availabilityStatus || "Available",
-      status: trainer.status || (trainer.isActive ? "Active" : "Inactive"),
-    });
-
-    setShowForm(true);
-  }
-
-  async function handleSubmitTrainer(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    setFormError("");
-    setSuccessMessage("");
-    setVerificationError("");
-    setVerificationSuccess("");
-
-    const name = formData.name.trim();
-    const phone = formData.phone.trim();
-    const specialization = formData.specialization.trim();
-    const experience = Number(formData.experience);
-    const salary = Number(formData.salary);
-
-    if (
-      !name ||
-      !phone ||
-      !specialization ||
-      formData.experience === "" ||
-      formData.salary === ""
-    ) {
-      setFormError("Please fill in all required fields.");
-      return;
-    }
-
-    if (name.length > 80 || phone.length > 20) {
-      setFormError("Name or phone number is too long.");
-      return;
-    }
-
-    if (
-      !Number.isFinite(experience) ||
-      experience < 0 ||
-      !Number.isFinite(salary) ||
-      salary < 0
-    ) {
-      setFormError("Experience and salary must be valid non-negative numbers.");
-      return;
-    }
-
-    if (formData.startTime >= formData.endTime) {
-      setFormError("Working hours end time must be after start time.");
-      return;
-    }
-
-    setSubmitting(true);
-
+  const loadInitialDashboard = async () => {
     try {
-      if (editingTrainer) {
-        const trainerId =
-          editingTrainer.userId ||
-          editingTrainer.profileId ||
-          editingTrainer._id;
+      const profileResponse = await getMyProfile();
+      if (!active) return;
 
-        const payload: UpdateTrainerPayload = {
-          fullName: name,
-          phone,
-          specialization,
-          experience,
-          salary,
-          joiningDate: formData.joiningDate || undefined,
-          availableDays: formData.availableDays,
-          workingHours: {
-            startTime: formData.startTime,
-            endTime: formData.endTime,
-          },
-          availabilityStatus: formData.availabilityStatus,
-          status: formData.status,
-        };
+      const currentUser = profileResponse.user;
 
-        const response = await updateTrainer(trainerId, payload);
-
-        setSuccessMessage(response.message || "Trainer updated successfully.");
-      } else {
-        const email = formData.email.trim().toLowerCase();
-        const password = formData.password;
-
-        if (!email || !password) {
-          setFormError("Email and password are required.");
-          setSubmitting(false);
-          return;
-        }
-
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          setFormError("Please enter a valid email address.");
-          setSubmitting(false);
-          return;
-        }
-
-        if (email.length > 254) {
-          setFormError("Email address is too long.");
-          setSubmitting(false);
-          return;
-        }
-
-        if (password.length < 8) {
-          setFormError("Password must be at least 8 characters.");
-          setSubmitting(false);
-          return;
-        }
-
-        if (new TextEncoder().encode(password).length > 72) {
-          setFormError("Password is too long.");
-          setSubmitting(false);
-          return;
-        }
-
-        const payload: CreateTrainerPayload = {
-          name,
-          email,
-          phone,
-          password,
-          specialization,
-          experience,
-          salary,
-          joiningDate: formData.joiningDate || undefined,
-          availableDays: formData.availableDays,
-          workingHours: {
-            startTime: formData.startTime,
-            endTime: formData.endTime,
-          },
-          availabilityStatus: formData.availabilityStatus,
-          status: formData.status,
-        };
-
-        const response = await createTrainer(payload);
-        setSuccessMessage(
-          response.message || "Trainer created successfully."
-        );
+      if (currentUser.role === "admin") {
+        router.replace("/admin/dashboard");
+        return;
       }
 
-      resetForm();
-      await loadTrainers();
-    } catch (error) {
-      setFormError(
-        error instanceof Error
-          ? error.message
-          : editingTrainer
-            ? "Unable to update trainer."
-            : "Unable to create trainer."
+      if (currentUser.role !== "trainer") {
+        router.replace("/dashboard");
+        return;
+      }
+
+      setUser(currentUser);
+
+      const [membersResult, plansResult] = await Promise.allSettled([
+        getMyAssignedMembers(),
+        getWorkoutPlans(),
+      ]);
+
+      if (!active) return;
+
+      if (membersResult.status === "fulfilled") {
+        setMemberCount(membersResult.value.count);
+      }
+
+      if (plansResult.status === "fulfilled") {
+        setPlanCount(plansResult.value.count);
+      }
+
+      const errors: string[] = [];
+
+      if (membersResult.status === "rejected") {
+        errors.push("Unable to load assigned members.");
+      }
+
+      if (plansResult.status === "rejected") {
+        errors.push("Unable to load workout plans.");
+      }
+
+      if (errors.length) setError(errors.join(" "));
+    } catch (err) {
+      if (!active) return;
+
+      if (err instanceof ApiError && err.status === 401) {
+        router.replace("/login");
+        return;
+      }
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load trainer dashboard."
       );
     } finally {
-      setSubmitting(false);
+      if (active) setLoading(false);
     }
-  }
+  };
 
-  async function handleDeactivateTrainer(trainer: AdminTrainer) {
-    const displayName = trainer.fullName || trainer.name;
-    const trainerId =
-      trainer.userId || trainer.profileId || trainer._id;
+  void loadInitialDashboard();
 
-    const confirmed = window.confirm(
-      `Deactivate ${displayName}?\n\nThe trainer record and existing assignments will be retained. This will not permanently delete the trainer.`
-    );
+  return () => {
+    active = false;
+  };
+}, [router]);
+  const cards = [
+    {
+      title: "My Assigned Members",
+      description:
+        "View members assigned to you by the gym administrator.",
+      count: memberCount,
+      icon: "👥",
+      href: "/trainer/members",
+      action: "View Members",
+    },
+    {
+      title: "My Workout Plans",
+      description:
+        "Create, manage and update your personal workout plans.",
+      count: planCount,
+      icon: "📋",
+      href: "/trainer/workouts/plans",
+      action: "Manage Plans",
+    },
+    {
+      title: "Assign Workouts",
+      description:
+        "Assign workout plans to one or multiple members.",
+      icon: "🏋️",
+      href: "/trainer/workouts/assign",
+      action: "Assign Workout",
+    },
+  ];
 
-    if (!confirmed) return;
-
-    setDeactivatingId(trainerId);
-    setSuccessMessage("");
-    setVerificationError("");
-
-    try {
-      const response = await deactivateTrainer(trainerId);
-
-      setSuccessMessage(
-        response.message || `${displayName} has been deactivated.`
-      );
-
-      await loadTrainers();
-    } catch (error) {
-      setLoadError(
-        error instanceof Error
-          ? error.message
-          : "Unable to deactivate trainer."
-      );
-    } finally {
-      setDeactivatingId("");
-    }
-  }
-
-  async function handleVerifyTrainer(userId: string) {
-    setVerificationError("");
-    setVerificationSuccess("");
-
-    const otp = otpValues[userId]?.trim() || "";
-
-    if (!/^\d{6}$/.test(otp)) {
-      setVerificationError("Please enter a valid 6-digit OTP.");
-      return;
-    }
-
-    setVerifyingTrainerId(userId);
-
-    try {
-      const response = await verifyTrainerEmailByAdmin(userId, otp);
-
-      setOtpValues((current) => ({
-        ...current,
-        [userId]: "",
-      }));
-
-      setVerificationSuccess(response.message);
-      await loadTrainers();
-    } catch (error) {
-      setVerificationError(
-        error instanceof Error
-          ? error.message
-          : "Unable to verify trainer email."
-      );
-    } finally {
-      setVerifyingTrainerId("");
-    }
-  }
-
-  const filteredTrainers = trainers.filter((trainer) => {
-    const query = search.toLowerCase();
-
+  if (loading) {
     return (
-      (trainer.fullName || trainer.name).toLowerCase().includes(query) ||
-      trainer.email.toLowerCase().includes(query) ||
-      (trainer.specialization || "").toLowerCase().includes(query)
-    );
-  });
-
-  return (
-    <div className="space-y-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-wider text-primary">
-            Management
-          </p>
-          <h1 className="mt-2 text-3xl font-bold text-foreground">
-            Trainers
-          </h1>
-          <p className="mt-2 text-sm text-muted">
-            Manage trainer accounts, profiles, availability and verification.
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="text-center">
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-border border-t-primary" />
+          <p className="mt-4 text-sm text-muted">
+            Preparing your trainer dashboard...
           </p>
         </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4">
+        <p className="text-center text-sm text-red-400">
+          {error || "Trainer dashboard unavailable."}
+        </p>
 
         <button
           type="button"
-          onClick={openCreateForm}
-          className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white transition hover:opacity-90"
+          onClick={loadDashboard}
+          className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white transition hover:brightness-110"
         >
-          + Add Trainer
+          Try Again
         </button>
       </div>
+    );
+  }
 
-      {successMessage && (
-        <div className="rounded-xl border border-success/20 bg-success/10 p-4 text-sm text-success">
-          {successMessage}
+  return (
+    <div className="text-foreground">
+      {/* ERROR */}
+      {error && (
+        <div
+          role="alert"
+          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400"
+        >
+          <p>{error}</p>
+
+          <button
+            type="button"
+            onClick={loadDashboard}
+            className="rounded-lg border border-red-500/40 px-4 py-2 font-bold transition hover:bg-red-500/10"
+          >
+            Retry
+          </button>
         </div>
       )}
 
-      {showForm && (
-        <div className="rounded-2xl border border-border bg-surface p-6">
-          <div className="mb-6 flex items-center justify-between">
-            <h2 className="text-xl font-bold text-foreground">
-              {editingTrainer ? "Edit Trainer Profile" : "Create Trainer Account & Profile"}
-            </h2>
+      {/* HERO */}
+      <section className="relative overflow-hidden rounded-3xl border border-border bg-surface p-7 shadow-xl sm:p-10">
+        <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-primary/15 blur-3xl" />
 
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={resetForm}
-              className="text-sm text-muted hover:text-foreground"
+        <div className="relative max-w-2xl">
+          <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-2 text-xs font-bold uppercase tracking-wider text-primary">
+            <span className="h-2 w-2 rounded-full bg-primary" />
+            Trainer Workspace
+          </span>
+
+          <h1 className="mt-6 text-3xl font-black leading-tight sm:text-5xl">
+            Welcome back,
+            <span className="mt-2 block text-primary">
+              {user.name}!
+            </span>
+          </h1>
+
+          <p className="mt-5 max-w-xl text-sm leading-7 text-muted sm:text-base">
+            Manage your assigned members, create personalized
+            workout plans, and help members stay consistent
+            with their fitness goals.
+          </p>
+
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link
+              href="/trainer/workouts/plans"
+              className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:brightness-110"
             >
-              Close
-            </button>
+              Create Workout Plan
+            </Link>
+
+            <Link
+              href="/trainer/workouts/assign"
+              className="rounded-xl border border-border bg-background px-6 py-3 text-sm font-bold transition hover:border-primary hover:text-primary"
+            >
+              Assign Workout
+            </Link>
           </div>
-
-          <form onSubmit={handleSubmitTrainer} className="space-y-6">
-            <div>
-              <h3 className="mb-4 text-sm font-bold uppercase tracking-wide text-primary">
-                {editingTrainer ? "Trainer Details" : "Account Details"}
-              </h3>
-
-              <div className="grid gap-5 md:grid-cols-2">
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-foreground">
-                    Full Name *
-                  </label>
-                  <input
-                    name="name"
-                    type="text"
-                    value={formData.name}
-                    onChange={handleChange}
-                    disabled={submitting}
-                    required
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
-                    placeholder="Enter full name"
-                  />
-                </div>
-
-                {!editingTrainer && (
-                  <>
-                    <div>
-                      <label className="mb-2 block text-sm font-semibold text-foreground">
-                        Email Address *
-                      </label>
-                      <input
-                        name="email"
-                        type="email"
-                        value={formData.email}
-                        onChange={handleChange}
-                        disabled={submitting}
-                        required
-                        className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
-                        placeholder="Enter email address"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="mb-2 block text-sm font-semibold text-foreground">
-                        Password *
-                      </label>
-                      <input
-                        name="password"
-                        type="password"
-                        value={formData.password}
-                        onChange={handleChange}
-                        disabled={submitting}
-                        required
-                        minLength={8}
-                        className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
-                        placeholder="At least 8 characters"
-                      />
-                    </div>
-                  </>
-                )}
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-foreground">
-                    Phone Number *
-                  </label>
-                  <input
-                    name="phone"
-                    type="tel"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    disabled={submitting}
-                    required
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
-                    placeholder="Enter phone number"
-                  />
-                </div>
-              </div>
-
-              {editingTrainer && (
-                <p className="mt-3 text-xs text-muted">
-                  Email and password are not editable from this profile form.
-                </p>
-              )}
-            </div>
-
-            <div className="border-t border-border pt-6">
-              <h3 className="mb-4 text-sm font-bold uppercase tracking-wide text-primary">
-                Trainer Profile
-              </h3>
-
-              <div className="grid gap-5 md:grid-cols-2">
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-foreground">
-                    Specialization *
-                  </label>
-                  <input
-                    name="specialization"
-                    value={formData.specialization}
-                    onChange={handleChange}
-                    required
-                    disabled={submitting}
-                    placeholder="e.g. Fitness Training"
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-foreground">
-                    Experience (Years) *
-                  </label>
-                  <input
-                    name="experience"
-                    type="number"
-                    min="0"
-                    step="0.5"
-                    value={formData.experience}
-                    onChange={handleChange}
-                    required
-                    disabled={submitting}
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
-                    placeholder="e.g. 3"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-foreground">
-                    Salary *
-                  </label>
-                  <input
-                    name="salary"
-                    type="number"
-                    min="0"
-                    value={formData.salary}
-                    onChange={handleChange}
-                    required
-                    disabled={submitting}
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
-                    placeholder="Enter salary"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-foreground">
-                    Joining Date
-                  </label>
-                  <input
-                    name="joiningDate"
-                    type="date"
-                    value={formData.joiningDate}
-                    onChange={handleChange}
-                    disabled={submitting}
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-foreground">
-                    Availability
-                  </label>
-                  <select
-                    name="availabilityStatus"
-                    value={formData.availabilityStatus}
-                    onChange={handleChange}
-                    disabled={submitting}
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
-                  >
-                    <option value="Available">Available</option>
-                    <option value="Unavailable">Unavailable</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-foreground">
-                    Profile Status
-                  </label>
-                  <select
-                    name="status"
-                    value={formData.status}
-                    onChange={handleChange}
-                    disabled={submitting}
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
-                  >
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-foreground">
-                    Working Hours - Start
-                  </label>
-                  <input
-                    name="startTime"
-                    type="time"
-                    value={formData.startTime}
-                    onChange={handleChange}
-                    disabled={submitting}
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-foreground">
-                    Working Hours - End
-                  </label>
-                  <input
-                    name="endTime"
-                    type="time"
-                    value={formData.endTime}
-                    onChange={handleChange}
-                    disabled={submitting}
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
-                  />
-                </div>
-              </div>
-
-              <div className="mt-5">
-                <p className="mb-3 text-sm font-semibold text-foreground">
-                  Available Days
-                </p>
-
-                <div className="flex flex-wrap gap-3">
-                  {DAYS.map((day) => (
-                    <label
-                      key={day}
-                      className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-foreground"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={formData.availableDays.includes(day)}
-                        onChange={() => handleDayChange(day)}
-                        disabled={submitting}
-                        className="accent-primary"
-                      />
-                      {day}
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {formError && (
-              <p className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
-                {formError}
-              </p>
-            )}
-
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="submit"
-                disabled={submitting}
-                className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white disabled:opacity-50"
-              >
-                {submitting
-                  ? editingTrainer
-                    ? "Updating..."
-                    : "Creating..."
-                  : editingTrainer
-                    ? "Save Changes"
-                    : "Create Trainer"}
-              </button>
-
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={resetForm}
-                className="rounded-xl border border-border px-6 py-3 text-sm font-semibold text-foreground"
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
         </div>
-      )}
+      </section>
 
-      <div className="rounded-2xl border border-border bg-surface p-5">
-        <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="text-lg font-bold text-foreground">
-              Trainer Directory
-            </h2>
-            <p className="mt-1 text-sm text-muted">
-              {trainers.length} trainer record(s)
+      {/* STATISTICS */}
+      <section className="mt-8">
+        <div className="mb-5">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
+            Overview
+          </p>
+
+          <h2 className="mt-2 text-2xl font-bold">
+            Your Workspace
+          </h2>
+        </div>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div className="rounded-2xl border border-border bg-surface p-6">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold text-muted">
+                Assigned Members
+              </p>
+              <span className="text-2xl">👥</span>
+            </div>
+
+            <p className="mt-4 text-4xl font-black text-teal-400">
+              {memberCount}
+            </p>
+
+            <p className="mt-2 text-xs text-muted">
+              Active members assigned to you
             </p>
           </div>
 
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search trainers..."
-            className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary sm:max-w-xs"
-          />
+          <div className="rounded-2xl border border-border bg-surface p-6">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold text-muted">
+                My Workout Plans
+              </p>
+              <span className="text-2xl">📋</span>
+            </div>
+
+            <p className="mt-4 text-4xl font-black text-primary">
+              {planCount}
+            </p>
+
+            <p className="mt-2 text-xs text-muted">
+              Workout plans created by you
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* QUICK ACCESS */}
+      <section className="mt-9">
+        <div className="mb-5">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
+            Management
+          </p>
+
+          <h2 className="mt-2 text-2xl font-bold">
+            Quick Access
+          </h2>
+
+          <p className="mt-1 text-sm text-muted">
+            Manage your daily trainer activities.
+          </p>
         </div>
 
-        {verificationSuccess && (
-          <div className="mb-4 rounded-xl border border-success/20 bg-success/10 p-4 text-sm text-success">
-            {verificationSuccess}
-          </div>
-        )}
-
-        {verificationError && (
-          <div className="mb-4 rounded-xl border border-danger/20 bg-danger/10 p-4 text-sm text-danger">
-            {verificationError}
-          </div>
-        )}
-
-        {loading ? (
-          <p className="py-10 text-center text-sm text-muted">
-            Loading trainers...
-          </p>
-        ) : loadError ? (
-          <div className="py-8 text-center">
-            <p className="text-sm text-danger">{loadError}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setLoading(true);
-                void loadTrainers();
-              }}
-              className="mt-3 text-sm font-semibold text-primary"
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {cards.map((card) => (
+            <Link
+              key={card.title}
+              href={card.href}
+              className="group rounded-2xl border border-border bg-surface p-6 transition duration-300 hover:-translate-y-1 hover:border-primary/60 hover:shadow-xl hover:shadow-primary/5"
             >
-              Try Again
-            </button>
-          </div>
-        ) : filteredTrainers.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted">
-            No trainers found.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1250px] text-left">
-              <thead>
-                <tr className="border-b border-border text-xs uppercase tracking-wider text-muted">
-                  <th className="px-4 py-3">Trainer</th>
-                  <th className="px-4 py-3">Specialization</th>
-                  <th className="px-4 py-3">Experience</th>
-                  <th className="px-4 py-3">Salary</th>
-                  <th className="px-4 py-3">Availability</th>
-                  <th className="px-4 py-3">Verification</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Joined</th>
-                  <th className="px-4 py-3">Actions</th>
-                </tr>
-              </thead>
+              <div className="flex items-center justify-between">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15 text-2xl">
+                  {card.icon}
+                </div>
 
-              <tbody>
-                {filteredTrainers.map((trainer) => {
-                  const displayName = trainer.fullName || trainer.name;
-                  const canVerify =
-                    trainer.accountExists && !trainer.isEmailVerified;
-                  const rowStatus =
-                    trainer.status || (trainer.isActive ? "Active" : "Inactive");
-                  const trainerId =
-                    trainer.userId || trainer.profileId || trainer._id;
+                <span className="rounded-lg bg-background px-3 py-1.5 text-lg font-bold text-primary">
+                  {card.count}
+                </span>
+              </div>
 
-                  return (
-                    <tr
-                      key={`${trainer.userId || "profile"}-${trainer.profileId || trainer._id}`}
-                      className="border-b border-border/60 last:border-0"
-                    >
-                      <td className="px-4 py-4">
-                        <p className="font-semibold text-foreground">
-                          {displayName}
-                        </p>
-                        <p className="mt-1 text-xs text-muted">
-                          {trainer.email}
-                        </p>
-                        <p className="mt-1 text-xs text-muted">
-                          {trainer.phone || "No phone"}
-                        </p>
+              <h3 className="mt-5 text-lg font-bold">
+                {card.title}
+              </h3>
 
-                        {!trainer.accountExists && (
-                          <p className="mt-2 text-xs text-warning">
-                            Profile only — account not linked
-                          </p>
-                        )}
+              <p className="mt-2 min-h-12 text-sm leading-6 text-muted">
+                {card.description}
+              </p>
 
-                        {trainer.accountExists && !trainer.profileExists && (
-                          <p className="mt-2 text-xs text-warning">
-                            Account exists — profile missing
-                          </p>
-                        )}
+              <p className="mt-5 text-sm font-bold text-primary transition group-hover:translate-x-1">
+                {card.action} →
+              </p>
+            </Link>
+          ))}
+        </div>
+      </section>
 
-                        {canVerify && trainer.userId && (
-                          <div className="mt-3 space-y-2">
-                            <input
-                              type="text"
-                              inputMode="numeric"
-                              autoComplete="one-time-code"
-                              maxLength={6}
-                              value={otpValues[trainer.userId] || ""}
-                              onChange={(event) => {
-                                const value = event.target.value.replace(/\D/g, "");
-
-                                setOtpValues((current) => ({
-                                  ...current,
-                                  [trainer.userId as string]: value,
-                                }));
-
-                                setVerificationError("");
-                                setVerificationSuccess("");
-                              }}
-                              placeholder="Enter 6-digit OTP"
-                              disabled={verifyingTrainerId === trainer.userId}
-                              className="w-full max-w-[220px] rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
-                            />
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handleVerifyTrainer(trainer.userId as string)
-                              }
-                              disabled={verifyingTrainerId === trainer.userId}
-                              className="block rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
-                            >
-                              {verifyingTrainerId === trainer.userId
-                                ? "Verifying..."
-                                : "Verify Email"}
-                            </button>
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-4 text-sm text-foreground">
-                        {trainer.specialization || "—"}
-                      </td>
-
-                      <td className="px-4 py-4 text-sm text-foreground">
-                        {trainer.experience ?? "—"}
-                        {trainer.experience !== null &&
-                        trainer.experience !== undefined
-                          ? " years"
-                          : ""}
-                      </td>
-
-                      <td className="px-4 py-4 text-sm text-foreground">
-                        {trainer.salary !== null &&
-                        trainer.salary !== undefined
-                          ? trainer.salary.toLocaleString()
-                          : "—"}
-                      </td>
-
-                      <td className="px-4 py-4 text-sm text-foreground">
-                        {trainer.availabilityStatus || "—"}
-                      </td>
-
-                      <td className="px-4 py-4">
-                        {!trainer.accountExists ? (
-                          <span className="rounded-full bg-warning/10 px-3 py-1 text-xs font-semibold text-warning">
-                            No Account
-                          </span>
-                        ) : (
-                          <span
-                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                              trainer.isEmailVerified
-                                ? "bg-success/10 text-success"
-                                : "bg-warning/10 text-warning"
-                            }`}
-                          >
-                            {trainer.isEmailVerified ? "Verified" : "Pending"}
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-4">
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                            rowStatus === "Active"
-                              ? "bg-success/10 text-success"
-                              : "bg-danger/10 text-danger"
-                          }`}
-                        >
-                          {rowStatus}
-                        </span>
-                      </td>
-
-                      <td className="px-4 py-4 text-sm text-muted">
-                        {trainer.joiningDate
-                          ? new Date(trainer.joiningDate).toLocaleDateString()
-                          : new Date(trainer.createdAt).toLocaleDateString()}
-                      </td>
-
-                      <td className="px-4 py-4">
-                        <div className="flex flex-col gap-2">
-                          {trainer.profileExists && (
-                            <button
-                              type="button"
-                              onClick={() => openEditForm(trainer)}
-                              className="rounded-lg border border-primary/30 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary/10"
-                            >
-                              Edit
-                            </button>
-                          )}
-
-                          {rowStatus === "Active" && (
-                            <button
-                              type="button"
-                              onClick={() => void handleDeactivateTrainer(trainer)}
-                              disabled={deactivatingId === trainerId}
-                              className="rounded-lg border border-danger/30 px-3 py-2 text-xs font-semibold text-danger transition hover:bg-danger/10 disabled:opacity-50"
-                            >
-                              {deactivatingId === trainerId
-                                ? "Deactivating..."
-                                : "Deactivate"}
-                            </button>
-                          )}
-
-                          {rowStatus === "Inactive" && (
-                            <span className="text-xs text-muted">
-                              Inactive
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {/* FOOTER */}
+      <footer className="mt-10 border-t border-border py-7 text-center text-xs text-muted">
+        © {new Date().getFullYear()} GYMFLOW. Trainer Portal.
+      </footer>
     </div>
   );
 }

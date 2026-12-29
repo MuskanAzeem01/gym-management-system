@@ -114,6 +114,7 @@ const membershipSchema = new mongoose.Schema(
   }
 );
 
+// Indexes
 membershipSchema.index({ member: 1, status: 1 });
 membershipSchema.index({ endDate: 1, status: 1 });
 

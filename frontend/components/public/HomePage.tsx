@@ -4,6 +4,7 @@
 import "./homepage.css";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import axios from "axios";
 import NextImage from "next/image";
 import api from "@/lib/api";
@@ -23,9 +24,10 @@ import {
   FiAward,
   FiPlay,
   FiLogOut,
-  FiChevronDown,
   FiUser,
+  FiChevronDown,
 } from "react-icons/fi";
+
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -100,6 +102,8 @@ const emptyData: HomeData = {
 };
 
 export default function HomePage() {
+  const router = useRouter();
+
   const [data, setData] = useState<HomeData>(emptyData);
   const [loading, setLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -112,6 +116,7 @@ export default function HomePage() {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [authError, setAuthError] = useState("");
   const [hasActiveMembership, setHasActiveMembership] = useState(false);
+
 
   // Contact form state
   const [contactLoading, setContactLoading] = useState(false);
@@ -128,7 +133,6 @@ export default function HomePage() {
     type: "success" | "error";
     message: string;
   } | null>(null);
-
   // Load homepage data
   useEffect(() => {
     let active = true;
@@ -208,13 +212,11 @@ export default function HomePage() {
 
         setUser(authenticatedUser);
 
-        // Admin and trainer do not require member membership verification.
         if (authenticatedUser.role !== "member") {
           setHasActiveMembership(false);
           return;
         }
 
-        // A member must have an active, non-expired membership.
         try {
           const membershipResponse = await api.get(
             `/memberships/member/${authenticatedUser.id}`
@@ -238,14 +240,9 @@ export default function HomePage() {
             );
           });
 
-          if (active) {
-            setHasActiveMembership(activeMembership);
-          }
+          if (active) setHasActiveMembership(activeMembership);
         } catch {
-          // Fail closed if membership verification fails.
-          if (active) {
-            setHasActiveMembership(false);
-          }
+          if (active) setHasActiveMembership(false);
         }
       } catch {
         if (active) {
@@ -253,9 +250,7 @@ export default function HomePage() {
           setHasActiveMembership(false);
         }
       } finally {
-        if (active) {
-          setProfileLoading(false);
-        }
+        if (active) setProfileLoading(false);
       }
     };
 
@@ -330,7 +325,8 @@ export default function HomePage() {
       setProfileMenuOpen(false);
       setMenuOpen(false);
 
-      window.location.assign("/");
+      router.replace("/");
+      router.refresh();
     } catch (error: unknown) {
       const message = axios.isAxiosError<{ message?: string }>(error)
         ? error.response?.data?.message
@@ -343,7 +339,6 @@ export default function HomePage() {
       setLoggingOut(false);
     }
   };
-
   // Contact form submission
   const handleContactSubmit = async (
     e: FormEvent<HTMLFormElement>
@@ -397,7 +392,8 @@ export default function HomePage() {
       setContactNotice({
         type: "error",
         message:
-          errorMessage || "Unable to send your message. Please try again.",
+          errorMessage ||
+          "Unable to send your message. Please try again.",
       });
     } finally {
       setContactLoading(false);
@@ -446,7 +442,7 @@ export default function HomePage() {
             <a href="#classes" onClick={closeMenu}>Classes</a>
             <a href="#contact" onClick={closeMenu}>Contact</a>
 
-            {/* MOBILE PROFILE ACTIONS */}
+            {/* MOBILE NAV ACTIONS */}
             <div className="mobile-nav-actions">
               {profileLoading ? (
                 <span className="nav-login">Loading...</span>
@@ -460,22 +456,11 @@ export default function HomePage() {
                     <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary font-bold text-white">
                       {user.name?.trim().charAt(0).toUpperCase() || "U"}
                     </span>
-
                     <span className="max-w-45 truncate text-sm font-semibold">
+
                       {user.name}
                     </span>
                   </Link>
-
-                  {user.role === "member" && !hasActiveMembership && (
-                    <Link
-                      href="#plans"
-                      onClick={closeMenu}
-                      className="nav-join"
-                    >
-                      Choose a Plan <FiArrowUpRight />
-                    </Link>
-                  )}
-
                   <button
                     type="button"
                     onClick={handleLogout}
@@ -485,7 +470,6 @@ export default function HomePage() {
                     <FiLogOut />
                     {loggingOut ? "Logging out..." : "Logout"}
                   </button>
-
                   {authError && (
                     <p className="text-xs text-red-400">{authError}</p>
                   )}
@@ -526,8 +510,8 @@ export default function HomePage() {
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
                     {user.name?.trim().charAt(0).toUpperCase() || "U"}
                   </span>
+                 <span className="max-w-32.5 truncate text-sm font-semibold">
 
-                  <span className="max-w-32.5 truncate text-sm font-semibold">
                     {user.name}
                   </span>
 
@@ -544,7 +528,6 @@ export default function HomePage() {
                       <p className="mt-1 break-all text-xs text-muted">
                         {user.email}
                       </p>
-
                       <p className="mt-2 text-xs capitalize text-muted">
                         {user.role}
                       </p>
@@ -883,6 +866,7 @@ export default function HomePage() {
 
                   <Link
                     href="/signup"
+
                     className="plan-button"
                   >
                     Choose This Plan <FiArrowUpRight />
@@ -1217,6 +1201,7 @@ function Stat({
   return (
     <div className={`stat-item stat-${color}`}>
       <div className="stat-icon">{icon}</div>
+
       <div className="stat-copy">
         <strong>
           {loading ? "—" : value.toLocaleString("en-PK")}

@@ -1,9 +1,9 @@
-
 "use client";
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+
 import { ApiError } from "@/services/api";
 import { login } from "@/services/authService";
 
@@ -12,8 +12,12 @@ interface LoginFormProps {
   reset?: boolean;
 }
 
-export default function LoginForm({ verified, reset = false }: LoginFormProps) {
+export default function LoginForm({
+  verified,
+  reset = false,
+}: LoginFormProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,7 +30,6 @@ export default function LoginForm({ verified, reset = false }: LoginFormProps) {
     setError("");
 
     const normalizedEmail = email.trim().toLowerCase();
-
     setLoading(true);
 
     try {
@@ -38,13 +41,43 @@ export default function LoginForm({ verified, reset = false }: LoginFormProps) {
       // Authentication cookies are set automatically by the backend.
       // JWT is never stored in localStorage or sessionStorage.
 
-      // Redirect user according to their role.
-      if (response.user.role === "admin") {
-        router.replace("/admin/dashboard");
-      } else if (response.user.role === "trainer") {
-        router.replace("/trainer");
-      } else {
-        router.replace("/dashboard");
+      switch (response.user.role) {
+        case "admin":
+          router.replace("/admin/dashboard");
+          return;
+
+        case "trainer":
+          router.replace("/trainer");
+          return;
+
+        case "member":
+          router.replace("/dashboard");
+          return;
+
+        case "user": {
+          const redirect = searchParams.get("redirect");
+
+          // Preserve the selected membership plan after login.
+          if (
+            redirect &&
+            redirect.startsWith("/membership/purchase/") &&
+            !redirect.startsWith("//")
+          ) {
+            router.replace(redirect);
+          } else {
+            // Normal users return to the public homepage.
+            router.replace("/");
+          }
+
+          return;
+        }
+
+        default:
+          setError(
+            "Your account role is not recognized. Please contact support."
+          );
+          setLoading(false);
+          return;
       }
     } catch (err) {
       if (
@@ -184,9 +217,13 @@ export default function LoginForm({ verified, reset = false }: LoginFormProps) {
 
                 <button
                   type="button"
-                  onClick={() => setShowPassword((previous) => !previous)}
+                  onClick={() =>
+                    setShowPassword((previous) => !previous)
+                  }
                   className="absolute inset-y-0 right-4 text-xs font-semibold text-muted transition hover:text-primary"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={
+                    showPassword ? "Hide password" : "Show password"
+                  }
                 >
                   {showPassword ? "Hide" : "Show"}
                 </button>

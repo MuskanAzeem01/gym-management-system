@@ -12,6 +12,7 @@ import {
   FiBookOpen,
   FiUsers,
   FiUser,
+  FiUserCheck,
 } from "react-icons/fi";
 
 // Common navigation item type
@@ -26,6 +27,11 @@ export const sidebarConfig: Record<string, SidebarLink[]> = {
   admin: [
     { name: "Overview", href: "/dashboard", icon: FiHome },
     { name: "Trainers", href: "/trainers", icon: FiUsers },
+    {
+      name: "Trainer Assignments",
+      href: "/admin/trainer-assignments",
+      icon: FiUserCheck,
+    },
     { name: "Memberships", href: "/memberships", icon: FiCreditCard },
     { name: "Payments", href: "/payments", icon: FiDollarSign },
     { name: "Bookings", href: "/booking", icon: FiCalendar },
@@ -39,9 +45,21 @@ export const sidebarConfig: Record<string, SidebarLink[]> = {
 
   member: [
     { name: "My Dashboard", href: "/member-booking", icon: FiHome },
-    { name: "Browse Classes", href: "/member-booking#classes", icon: FiCalendar },
-    { name: "My Bookings", href: "/member-booking#my-bookings", icon: FiBookOpen },
+    {
+      name: "Browse Classes",
+      href: "/member-booking#classes",
+      icon: FiCalendar,
+    },
+    {
+      name: "My Bookings",
+      href: "/member-booking#my-bookings",
+      icon: FiBookOpen,
+    },
     { name: "My Nutrition", href: "/member-nutrition", icon: FiActivity },
-    { name: "My Profile", href: "/member-booking#profile", icon: FiUser },
+    {
+      name: "My Profile",
+      href: "/member-booking#profile",
+      icon: FiUser,
+    },
   ],
 };

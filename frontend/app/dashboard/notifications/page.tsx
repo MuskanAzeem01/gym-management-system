@@ -110,13 +110,25 @@ export default function NotificationsPage() {
   const getNotificationIcon = (type: GymNotification["type"]) => {
     switch (type) {
       case "workout_assigned":
-        return "ðŸ‹ï¸";
+        return "🏋️";
       case "attendance_check_in":
-        return "âœ“";
+        return "✓";
       case "attendance_check_out":
-        return "â†—";
+        return "↗";
+      case "membership_assigned":
+        return "🎫";
+      case "membership_renewed":
+        return "🔄";
+      case "membership_cancelled":
+        return "✕";
+      case "membership_expiring":
+        return "⏳";
+      case "membership_expired":
+        return "⚠️";
+      case "admin_announcement":
+        return "📢";
       default:
-        return "ðŸ””";
+        return "🔔";
     }
   };
 
@@ -128,8 +140,39 @@ export default function NotificationsPage() {
         return "Check-in";
       case "attendance_check_out":
         return "Check-out";
+      case "membership_assigned":
+        return "Membership Assigned";
+      case "membership_renewed":
+        return "Membership Renewed";
+      case "membership_cancelled":
+        return "Membership Cancelled";
+      case "membership_expiring":
+        return "Expiry Reminder";
+      case "membership_expired":
+        return "Membership Expired";
+      case "admin_announcement":
+        return "Announcement";
       default:
         return "Notification";
+    }
+  };
+
+  const getNotificationColor = (type: GymNotification["type"]) => {
+    switch (type) {
+      case "attendance_check_in":
+        return "bg-emerald-500/10 text-emerald-400";
+      case "attendance_check_out":
+        return "bg-violet-500/10 text-violet-400";
+      case "membership_expiring":
+        return "bg-amber-500/10 text-amber-400";
+      case "membership_expired":
+      case "membership_cancelled":
+        return "bg-red-500/10 text-red-400";
+      case "membership_renewed":
+      case "membership_assigned":
+        return "bg-emerald-500/10 text-emerald-400";
+      default:
+        return "bg-primary/10 text-primary";
     }
   };
 
@@ -152,8 +195,6 @@ export default function NotificationsPage() {
   return (
     <main className="min-h-screen bg-background px-4 py-7 text-foreground sm:px-6 lg:px-8">
       <div className="mx-auto max-w-4xl">
-
-        {/* Header */}
         <header className="flex items-center gap-4 border-b border-border pb-6">
           <Link
             href="/dashboard"
@@ -161,7 +202,7 @@ export default function NotificationsPage() {
             title="Back"
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-xl transition hover:border-primary hover:bg-primary/10 hover:text-primary"
           >
-            â†
+            ←
           </Link>
 
           <div className="min-w-0 flex-1">
@@ -183,7 +224,6 @@ export default function NotificationsPage() {
           )}
         </header>
 
-        {/* Summary */}
         <section className="mt-7 grid grid-cols-2 gap-4">
           <div className="rounded-2xl border border-border bg-surface p-5">
             <p className="text-xs font-medium text-muted sm:text-sm">
@@ -204,7 +244,6 @@ export default function NotificationsPage() {
           </div>
         </section>
 
-        {/* Notification list */}
         <section className="mt-9">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -212,7 +251,7 @@ export default function NotificationsPage() {
                 All Notifications
               </h2>
               <p className="mt-1 text-xs text-muted sm:text-sm">
-                Your workout and attendance updates.
+                Your workout, attendance and membership updates.
               </p>
             </div>
 
@@ -224,7 +263,7 @@ export default function NotificationsPage() {
                 title="Refresh"
                 className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface text-lg text-muted transition hover:border-primary hover:text-primary disabled:opacity-40"
               >
-                â†»
+                ↻
               </button>
 
               {unreadCount > 0 && (
@@ -258,7 +297,7 @@ export default function NotificationsPage() {
           ) : notifications.length === 0 ? (
             <div className="rounded-2xl border border-border bg-surface px-5 py-20 text-center">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-3xl">
-                ðŸ””
+                🔔
               </div>
 
               <h3 className="mt-5 text-lg font-bold">
@@ -266,8 +305,8 @@ export default function NotificationsPage() {
               </h3>
 
               <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted">
-                New workout assignments and attendance updates will appear
-                here.
+                New workout assignments, attendance and membership updates
+                will appear here.
               </p>
             </div>
           ) : (
@@ -287,13 +326,9 @@ export default function NotificationsPage() {
 
                   <div className="flex items-start gap-4">
                     <div
-                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl ${
-                        notification.type === "attendance_check_in"
-                          ? "bg-emerald-500/10 text-emerald-400"
-                          : notification.type === "attendance_check_out"
-                            ? "bg-violet-500/10 text-violet-400"
-                            : "bg-primary/10 text-primary"
-                      }`}
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl ${getNotificationColor(
+                        notification.type
+                      )}`}
                     >
                       {getNotificationIcon(notification.type)}
                     </div>
@@ -330,8 +365,10 @@ export default function NotificationsPage() {
 
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                         <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                          <span>{getNotificationLabel(notification.type)}</span>
-                          <span className="text-border">â€¢</span>
+                          <span>
+                            {getNotificationLabel(notification.type)}
+                          </span>
+                          <span className="text-border">•</span>
                           <span>{formatDate(notification.createdAt)}</span>
                         </div>
 
@@ -358,7 +395,7 @@ export default function NotificationsPage() {
         </section>
 
         <footer className="py-8 text-center text-xs text-muted">
-          Â© {2026} GYMFLOW. Member Portal.
+          © {2026} GYMFLOW. Member Portal.
         </footer>
       </div>
     </main>
