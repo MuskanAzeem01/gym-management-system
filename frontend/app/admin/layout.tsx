@@ -1,6 +1,6 @@
 
 "use client";
-
+import Image from "next/image";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -108,9 +108,15 @@ function AdminSidebarContent({
           onClick={onNavigate}
           className="flex items-center gap-3"
         >
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-xl font-black text-white shadow-lg shadow-primary/20">
-            G
-          </span>
+         <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl">
+  <Image
+    src="/GymLogo-white-orange.png"
+    alt="GymFlow GF Logo"
+    width={44}
+    height={44}
+    className="h-full w-full object-contain"
+  />
+</span>
 
           <span>
             <span className="block text-xl font-black tracking-wide">

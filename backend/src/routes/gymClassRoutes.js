@@ -5,6 +5,7 @@ const router = express.Router();
 const {
     createGymClass,
     getAllGymClasses,
+    getMyTrainerClasses,
     getGymClassById,
     updateGymClass,
     deleteGymClass
@@ -14,6 +15,15 @@ const { protect, authorize } = require("../middleware/authMiddleware");
 
 // Admin: Create a gym class
 router.post("/", protect, authorize("admin"), createGymClass);
+
+// Trainer: View only their assigned classes
+// Keep this route before /:id
+router.get(
+    "/my-classes",
+    protect,
+    authorize("trainer"),
+    getMyTrainerClasses
+);
 
 // Authenticated users: View all classes
 router.get("/", protect, getAllGymClasses);

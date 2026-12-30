@@ -16,19 +16,16 @@ const getDateKey = (date) => {
 
 // Validate trainer availability and class timing
 const validateTrainerSchedule = async (classData, excludeClassId = null) => {
-    // Find and verify trainer
     const trainer = await Trainer.findById(classData.trainer);
 
     if (!trainer || trainer.status !== "Active") {
         throw new Error("Active trainer not found");
     }
 
-    // Check trainer availability status
     if (trainer.availabilityStatus !== "Available") {
         throw new Error("Trainer is currently unavailable");
     }
 
-    // Verify selected day
     const classDate = new Date(classData.date);
 
     if (Number.isNaN(classDate.getTime())) {
@@ -44,26 +41,22 @@ const validateTrainerSchedule = async (classData, excludeClassId = null) => {
         throw new Error("Trainer is not available on this day");
     }
 
-    // Convert class and working hours into minutes
     const classStart = timeToMinutes(classData.startTime);
     const classEnd = classStart + Number(classData.duration);
 
     const workingStart = timeToMinutes(trainer.workingHours.startTime);
     const workingEnd = timeToMinutes(trainer.workingHours.endTime);
 
-    // Check complete class duration against working hours
     if (classStart < workingStart || classEnd > workingEnd) {
         throw new Error("Class timing is outside trainer working hours");
     }
 
-    // Find other scheduled classes for this trainer
     const existingClasses = await GymClass.find({
         trainer: classData.trainer,
         status: "Scheduled",
         _id: excludeClassId ? { $ne: excludeClassId } : { $exists: true }
     });
 
-    // Check date and time overlap
     for (const existingClass of existingClasses) {
         if (getDateKey(existingClass.date) !== getDateKey(classData.date)) {
             continue;
@@ -86,9 +79,7 @@ const validateTrainerSchedule = async (classData, excludeClassId = null) => {
 
 // Create a new gym class
 const createGymClass = async (classData) => {
-    // Validate trainer and schedule before creating class
     await validateTrainerSchedule(classData);
-
     return await GymClass.create(classData);
 };
 
@@ -105,16 +96,30 @@ const getGymClassById = async (id) => {
         .populate("trainer", "fullName email specialization");
 };
 
+// Get classes assigned to the logged-in trainer
+const getMyTrainerClasses = async (userId) => {
+    const trainer = await Trainer.findOne({ user: userId })
+        .select("_id");
+
+    if (!trainer) {
+        throw new Error("Trainer profile not found");
+    }
+
+    return await GymClass.find({
+        trainer: trainer._id
+    })
+        .populate("trainer", "fullName email specialization")
+        .sort({ date: 1, startTime: 1 });
+};
+
 // Update a gym class
 const updateGymClass = async (id, updateData) => {
-    // Find existing class
     const existingClass = await GymClass.findById(id);
 
     if (!existingClass) {
         throw new Error("Gym class not found");
     }
 
-    // Do not allow capacity below current bookings
     if (
         updateData.capacity !== undefined &&
         Number(updateData.capacity) < existingClass.bookedCount
@@ -122,7 +127,6 @@ const updateGymClass = async (id, updateData) => {
         throw new Error("Capacity cannot be less than current bookings");
     }
 
-    // Prevent schedule changes when active bookings exist
     const hasScheduleChanges =
         updateData.trainer !== undefined ||
         updateData.date !== undefined ||
@@ -130,10 +134,11 @@ const updateGymClass = async (id, updateData) => {
         updateData.duration !== undefined;
 
     if (hasScheduleChanges && existingClass.bookedCount > 0) {
-        throw new Error("Cannot change class schedule while members have active bookings");
+        throw new Error(
+            "Cannot change class schedule while members have active bookings"
+        );
     }
 
-    // Merge existing data with updated fields
     const updatedData = {
         trainer: updateData.trainer || existingClass.trainer,
         date: updateData.date || existingClass.date,
@@ -141,10 +146,8 @@ const updateGymClass = async (id, updateData) => {
         duration: updateData.duration || existingClass.duration
     };
 
-    // Validate trainer schedule again
     await validateTrainerSchedule(updatedData, id);
 
-    // Apply updates
     return await GymClass.findByIdAndUpdate(
         id,
         updateData,
@@ -157,14 +160,12 @@ const updateGymClass = async (id, updateData) => {
 
 // Delete a gym class
 const deleteGymClass = async (id) => {
-    // Find class before deleting
     const gymClass = await GymClass.findById(id);
 
     if (!gymClass) {
         throw new Error("Gym class not found");
     }
 
-    // Check actual active bookings
     const activeBookings = await Booking.countDocuments({
         gymClass: id,
         status: "Booked"
@@ -181,6 +182,7 @@ module.exports = {
     createGymClass,
     getAllGymClasses,
     getGymClassById,
+    getMyTrainerClasses,
     updateGymClass,
     deleteGymClass
 };

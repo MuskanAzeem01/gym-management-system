@@ -25,6 +25,8 @@ import {
   FiUser,
   FiX,
   FiZap,
+  FiBookOpen,
+FiBookmark,
 } from "react-icons/fi";
 
 import { ApiError } from "@/services/api";
@@ -41,6 +43,8 @@ const navigation = [
   { href: "/dashboard/attendance/scan", label: "QR Check-in", icon: FiCode },
   { href: "/dashboard/workouts", label: "My Workouts", icon: FiActivity },
   { href: "/dashboard/nutrition", label: "My Nutrition", icon: FiHeart, },
+   { href: "/dashboard/classes", label: "Gym Classes", icon: FiBookOpen },
+  { href: "/dashboard/bookings", label: "My Bookings", icon: FiBookmark },
   { href: "/dashboard/progress", label: "My Progress", icon: FiTrendingUp },
 ];
 
@@ -84,6 +88,22 @@ const quickLinks = [
     icon: FiHeart,
     number: "05",
     label: "View nutrition",
+  },
+    {
+    href: "/dashboard/classes",
+    title: "Gym Classes",
+    description: "Explore available gym classes and reserve your spot.",
+    icon: FiBookOpen,
+    number: "06",
+    label: "Explore classes",
+  },
+  {
+    href: "/dashboard/bookings",
+    title: "My Bookings",
+    description: "View your class bookings and manage reservations.",
+    icon: FiBookmark,
+    number: "07",
+    label: "View bookings",
   },
 ];
 

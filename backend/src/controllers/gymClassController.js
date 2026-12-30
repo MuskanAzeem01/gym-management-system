@@ -19,7 +19,6 @@ const handleError = (res, error) => {
 // Create a new gym class (Admin)
 const createGymClass = async (req, res) => {
     try {
-        // Create class using service validation
         const gymClass = await gymClassService.createGymClass(req.body);
 
         return res.status(201).json({
@@ -35,7 +34,6 @@ const createGymClass = async (req, res) => {
 // Get all gym classes
 const getAllGymClasses = async (req, res) => {
     try {
-        // Retrieve all classes with trainer information
         const classes = await gymClassService.getAllGymClasses();
 
         return res.status(200).json({
@@ -53,10 +51,37 @@ const getAllGymClasses = async (req, res) => {
     }
 };
 
+// Get classes assigned to the logged-in trainer only
+const getMyTrainerClasses = async (req, res) => {
+    try {
+        const classes = await gymClassService.getMyTrainerClasses(
+            req.user._id
+        );
+
+        return res.status(200).json({
+            success: true,
+            count: classes.length,
+            data: classes
+        });
+    } catch (error) {
+        console.error("Get Trainer Classes Error:", error.message);
+
+        const statusCode = error.message === "Trainer profile not found"
+            ? 404
+            : 500;
+
+        return res.status(statusCode).json({
+            success: false,
+            message: statusCode === 404
+                ? error.message
+                : "Failed to retrieve your assigned classes"
+        });
+    }
+};
+
 // Get a single gym class by ID
 const getGymClassById = async (req, res) => {
     try {
-        // Validate MongoDB ObjectId
         if (!mongoose.isValidObjectId(req.params.id)) {
             return res.status(400).json({
                 success: false,
@@ -64,7 +89,6 @@ const getGymClassById = async (req, res) => {
             });
         }
 
-        // Retrieve class details
         const gymClass = await gymClassService.getGymClassById(req.params.id);
 
         if (!gymClass) {
@@ -91,7 +115,6 @@ const getGymClassById = async (req, res) => {
 // Update an existing gym class (Admin)
 const updateGymClass = async (req, res) => {
     try {
-        // Validate class ID
         if (!mongoose.isValidObjectId(req.params.id)) {
             return res.status(400).json({
                 success: false,
@@ -99,7 +122,6 @@ const updateGymClass = async (req, res) => {
             });
         }
 
-        // Update class through service
         const gymClass = await gymClassService.updateGymClass(
             req.params.id,
             req.body
@@ -125,7 +147,6 @@ const updateGymClass = async (req, res) => {
 // Delete a gym class (Admin)
 const deleteGymClass = async (req, res) => {
     try {
-        // Validate class ID
         if (!mongoose.isValidObjectId(req.params.id)) {
             return res.status(400).json({
                 success: false,
@@ -133,7 +154,6 @@ const deleteGymClass = async (req, res) => {
             });
         }
 
-        // Delete class through service
         const gymClass = await gymClassService.deleteGymClass(req.params.id);
 
         if (!gymClass) {
@@ -155,6 +175,7 @@ const deleteGymClass = async (req, res) => {
 module.exports = {
     createGymClass,
     getAllGymClasses,
+    getMyTrainerClasses,
     getGymClassById,
     updateGymClass,
     deleteGymClass

@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ApiError } from "@/services/api";
 import { getMyProfile, logout } from "@/services/authService";
 import type { ProfileUser } from "@/types/auth";
+import Image from "next/image";
 
 type NavigationItem = {
     label: string;
@@ -22,6 +23,14 @@ const navigation: NavigationItem[] = [
         description: "Overview of your activities",
         icon: "📊",
     },
+
+{
+    label: "My Classes",
+    href: "/trainer/classes",
+    description: "View your assigned gym classes",
+    icon: "🏋️",
+},
+
     {
         label: "Nutrition",
         href: "/trainer/nutrition",
@@ -86,9 +95,15 @@ function TrainerSidebarContent({
                     onClick={onNavigate}
                     className="flex items-center gap-3"
                 >
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F47738] text-xl font-bold text-white">
-                        G
-                    </div>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl">
+  <Image
+    src="/GymLogo-white-orange.png"
+    alt="GymFlow GF Logo"
+    width={44}
+    height={44}
+    className="h-full w-full object-contain"
+  />
+</span>
 
                     <div>
                         <h1 className="text-xl font-bold tracking-wide">
