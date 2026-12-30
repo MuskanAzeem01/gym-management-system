@@ -5,6 +5,9 @@ const cookieParser = require("cookie-parser");
 const helmet = require("helmet");
 const { rateLimit } = require("express-rate-limit");
 
+// MongoDB connection
+const connectDB = require("./config/db");
+
 // Authentication and session
 const authRoutes = require("./routes/authRoutes");
 const sessionRoutes = require("./routes/sessionRoutes");
@@ -45,6 +48,9 @@ const {
 } = require("./services/membershipScheduler");
 
 const app = express();
+
+// Configure Vercel reverse proxy
+app.set("trust proxy", 1);
 
 // 1. Security headers
 app.use(
@@ -94,67 +100,82 @@ app.get("/", (req, res) => {
   });
 });
 
-// 6. CSRF token endpoint must be registered before global CSRF protection
+// 6. CSRF token endpoint
 app.use("/api/auth", csrfRoutes);
 
-// 7. Protect state-changing API requests
+// 7. Ensure MongoDB connection before API processing
+app.use("/api", async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    console.error("MongoDB API Connection Error:", error.message);
+
+    return res.status(503).json({
+      success: false,
+      message: "Database temporarily unavailable. Please try again.",
+    });
+  }
+});
+
+// 8. Protect state-changing API requests
 app.use("/api", csrfProtection);
 
-// 8. Authentication and session routes
+// 9. Authentication and session routes
 app.use("/api/auth", authRoutes);
 app.use("/api/auth", sessionRoutes);
 
-// 9. Password and email verification
+// 10. Password and email verification
 app.use("/api/auth", passwordRoutes);
 app.use("/api/auth", emailVerificationRoutes);
 
-// 10. User and admin management
+// 11. User and admin management
 app.use("/api/users", userRoutes);
 app.use("/api/admin", adminRoutes);
 
-// 11. Attendance
+// 12. Attendance
 app.use("/api/attendance", attendanceRoutes);
 
-// 12. Workout management
+// 13. Workout management
 app.use("/api/workouts", workoutRoutes);
 
-// 13. Progress
+// 14. Progress
 app.use("/api/progress", progressRoutes);
 
-// 14. Notifications
+// 15. Notifications
 app.use("/api/notifications", notificationRoutes);
 
-// 15. Trainer management
+// 16. Trainer management
 app.use("/api/trainers", trainerRoutes);
 app.use("/api/trainer-assignments", trainerAssignmentRoutes);
 
-// 16. Member management
+// 17. Member management
 app.use("/api/members", memberRoutes);
 
-// 17. Membership management
+// 18. Membership management
 app.use("/api/membership-plans", membershipPlanRoutes);
 app.use("/api/memberships", membershipRoutes);
 
-// 18. Nutrition
+// 19. Nutrition
 app.use("/api/nutrition", nutritionRoutes);
 
-// 19. Payments
+// 20. Payments
 app.use("/api/payments", paymentRoutes);
 
-// 20. Gym classes and bookings
+// 21. Gym classes and bookings
 app.use("/api/classes", gymClassRoutes);
 app.use("/api/bookings", bookingRoutes);
 
-// 21. Equipment
+// 22. Equipment
 app.use("/api/equipment", equipmentRoutes);
 
-// 22. Public homepage data
+// 23. Public homepage data
 app.use("/api/public", publicRoutes);
 
-// 23. Admin dashboard
+// 24. Admin dashboard
 app.use("/api/dashboard", dashboardRoutes);
 
-// 24. Membership expiry cron endpoint
+// 25. Membership expiry cron endpoint
 app.get("/api/cron/membership-expiry", async (req, res) => {
   const cronSecret = process.env.CRON_SECRET;
 
@@ -185,7 +206,7 @@ app.get("/api/cron/membership-expiry", async (req, res) => {
   }
 });
 
-// 25. Unknown routes
+// 26. Unknown routes
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -193,7 +214,7 @@ app.use((req, res) => {
   });
 });
 
-// 26. Global error handler
+// 27. Global error handler
 app.use((err, req, res, next) => {
   console.error("Server Error:", err);
 
