@@ -11,6 +11,15 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
 
+  async rewrites() {
+    return [
+      {
+        source: "/api/:path*",
+        destination: "https://gymflow-backend-ruby.vercel.app/api/:path*",
+      },
+    ];
+  },
+
   turbopack: {
     rules: {
       "*.css": {
