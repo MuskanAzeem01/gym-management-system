@@ -1,0 +1,9 @@
+
+{
+  "crons": [
+    {
+      "path": "/api/cron/membership-expiry",
+      "schedule": "0 4 * * *"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+
 const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
@@ -37,6 +38,11 @@ const publicRoutes = require("./routes/publicRoutes");
 
 // Security middleware
 const { csrfProtection } = require("./middleware/csrfMiddleware");
+
+// Membership expiry scheduler service
+const {
+  runMembershipExpiryChecks,
+} = require("./services/membershipScheduler");
 
 const app = express();
 
@@ -148,7 +154,38 @@ app.use("/api/public", publicRoutes);
 // 23. Admin dashboard
 app.use("/api/dashboard", dashboardRoutes);
 
-// 24. Unknown routes
+// 24. Membership expiry cron endpoint
+app.get("/api/cron/membership-expiry", async (req, res) => {
+  const cronSecret = process.env.CRON_SECRET;
+
+  if (
+    !cronSecret ||
+    req.headers.authorization !== `Bearer ${cronSecret}`
+  ) {
+    return res.status(401).json({
+      success: false,
+      message: "Unauthorized",
+    });
+  }
+
+  try {
+    await runMembershipExpiryChecks();
+
+    return res.status(200).json({
+      success: true,
+      message: "Membership expiry checks completed.",
+    });
+  } catch (error) {
+    console.error("Membership cron failed:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Membership expiry checks failed.",
+    });
+  }
+});
+
+// 25. Unknown routes
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -156,7 +193,7 @@ app.use((req, res) => {
   });
 });
 
-// 25. Global error handler
+// 26. Global error handler
 app.use((err, req, res, next) => {
   console.error("Server Error:", err);
 
