@@ -6,6 +6,18 @@ const { verifyCSRFToken } = require("../services/csrfService");
 const CSRF_COOKIE_NAME = "csrfToken";
 
 // =====================================
+// GET REQUEST ORIGIN
+// =====================================
+
+const getRequestOrigin = (value) => {
+    try {
+        return new URL(value).origin;
+    } catch {
+        return null;
+    }
+};
+
+// =====================================
 // CHECK TRUSTED ORIGIN
 // =====================================
 
@@ -16,7 +28,24 @@ const isTrustedOrigin = (req) => {
     return Boolean(
         allowedOrigin &&
         requestOrigin &&
-        requestOrigin === allowedOrigin
+        getRequestOrigin(requestOrigin) ===
+            getRequestOrigin(allowedOrigin)
+    );
+};
+
+// =====================================
+// CHECK TRUSTED REFERER
+// =====================================
+
+const isTrustedReferer = (req) => {
+    const allowedOrigin = process.env.FRONTEND_URL;
+    const referer = req.get("Referer");
+
+    return Boolean(
+        allowedOrigin &&
+        referer &&
+        getRequestOrigin(referer) ===
+            getRequestOrigin(allowedOrigin)
     );
 };
 
@@ -25,7 +54,15 @@ const isTrustedOrigin = (req) => {
 // =====================================
 
 const requireTrustedOrigin = (req, res, next) => {
-    if (!isTrustedOrigin(req)) {
+    const requestOrigin = req.get("Origin");
+
+    // Prefer Origin header when available.
+    // Use Referer only when Origin is absent.
+    const trusted = requestOrigin
+        ? isTrustedOrigin(req)
+        : isTrustedReferer(req);
+
+    if (!trusted) {
         return res.status(403).json({
             success: false,
             code: "CSRF_ORIGIN_INVALID",
@@ -42,7 +79,7 @@ const requireTrustedOrigin = (req, res, next) => {
 
 const csrfProtection = (req, res, next) => {
 
-    // TEMPORARY: Skip CSRF only during local development
+    // Skip CSRF only during local development
     if (
         process.env.NODE_ENV === "development" &&
         process.env.DISABLE_CSRF === "true"
