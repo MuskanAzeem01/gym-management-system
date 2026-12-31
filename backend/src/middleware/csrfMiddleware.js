@@ -42,8 +42,9 @@ const logCSRFRejection = (req, reason) => {
         reason,
         method: req.method,
         path: req.originalUrl,
-        origin: req.get("Origin") || "missing",
-        referer: req.get("Referer") ? "present" : "missing",
+        allowedOrigin: getRequestOrigin(process.env.FRONTEND_URL),
+        requestOrigin: getRequestOrigin(req.get("Origin")),
+        refererOrigin: getRequestOrigin(req.get("Referer")),
         cookiePresent: typeof req.cookies?.[CSRF_COOKIE_NAME] === "string",
         headerPresent: typeof req.get("X-CSRF-Token") === "string"
     });
