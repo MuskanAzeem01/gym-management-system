@@ -1,13 +1,8 @@
 
 const crypto = require("crypto");
-
 const { verifyCSRFToken } = require("../services/csrfService");
 
 const CSRF_COOKIE_NAME = "csrfToken";
-
-// =====================================
-// GET REQUEST ORIGIN
-// =====================================
 
 const getRequestOrigin = (value) => {
     try {
@@ -16,10 +11,6 @@ const getRequestOrigin = (value) => {
         return null;
     }
 };
-
-// =====================================
-// CHECK TRUSTED ORIGIN
-// =====================================
 
 const isTrustedOrigin = (req) => {
     const allowedOrigin = process.env.FRONTEND_URL;
@@ -33,10 +24,6 @@ const isTrustedOrigin = (req) => {
     );
 };
 
-// =====================================
-// CHECK TRUSTED REFERER
-// =====================================
-
 const isTrustedReferer = (req) => {
     const allowedOrigin = process.env.FRONTEND_URL;
     const referer = req.get("Referer");
@@ -49,20 +36,29 @@ const isTrustedReferer = (req) => {
     );
 };
 
-// =====================================
-// REQUIRE TRUSTED ORIGIN
-// =====================================
+// Diagnostic logging: never log actual token values.
+const logCSRFRejection = (req, reason) => {
+    console.warn("[CSRF Diagnostic]", {
+        reason,
+        method: req.method,
+        path: req.originalUrl,
+        origin: req.get("Origin") || "missing",
+        referer: req.get("Referer") ? "present" : "missing",
+        cookiePresent: typeof req.cookies?.[CSRF_COOKIE_NAME] === "string",
+        headerPresent: typeof req.get("X-CSRF-Token") === "string"
+    });
+};
 
 const requireTrustedOrigin = (req, res, next) => {
     const requestOrigin = req.get("Origin");
 
-    // Prefer Origin header when available.
-    // Use Referer only when Origin is absent.
     const trusted = requestOrigin
         ? isTrustedOrigin(req)
         : isTrustedReferer(req);
 
     if (!trusted) {
+        logCSRFRejection(req, "TRUSTED_ORIGIN_CHECK_FAILED");
+
         return res.status(403).json({
             success: false,
             code: "CSRF_ORIGIN_INVALID",
@@ -73,13 +69,7 @@ const requireTrustedOrigin = (req, res, next) => {
     next();
 };
 
-// =====================================
-// CSRF PROTECTION
-// =====================================
-
 const csrfProtection = (req, res, next) => {
-
-    // Skip CSRF only during local development
     if (
         process.env.NODE_ENV === "development" &&
         process.env.DISABLE_CSRF === "true"
@@ -94,6 +84,8 @@ const csrfProtection = (req, res, next) => {
     }
 
     if (!isTrustedOrigin(req)) {
+        logCSRFRejection(req, "CSRF_ORIGIN_INVALID");
+
         return res.status(403).json({
             success: false,
             code: "CSRF_ORIGIN_INVALID",
@@ -110,6 +102,8 @@ const csrfProtection = (req, res, next) => {
         !verifyCSRFToken(cookieToken) ||
         !verifyCSRFToken(headerToken)
     ) {
+        logCSRFRejection(req, "CSRF_TOKEN_MISSING_OR_INVALID");
+
         return res.status(403).json({
             success: false,
             code: "CSRF_INVALID",
@@ -124,6 +118,8 @@ const csrfProtection = (req, res, next) => {
         cookieBuffer.length !== headerBuffer.length ||
         !crypto.timingSafeEqual(cookieBuffer, headerBuffer)
     ) {
+        logCSRFRejection(req, "CSRF_TOKEN_MISMATCH");
+
         return res.status(403).json({
             success: false,
             code: "CSRF_INVALID",
@@ -133,10 +129,6 @@ const csrfProtection = (req, res, next) => {
 
     next();
 };
-
-// =====================================
-// EXPORTS
-// =====================================
 
 module.exports = {
     CSRF_COOKIE_NAME,
