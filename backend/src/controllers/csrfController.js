@@ -1,3 +1,4 @@
+
 const {
     generateCSRFToken
 } = require("../services/csrfService");
@@ -10,10 +11,14 @@ const getCSRFToken = (req, res) => {
     try {
         const token = generateCSRFToken();
 
+        const isProduction =
+            process.env.NODE_ENV === "production" ||
+            process.env.VERCEL === "1";
+
         res.cookie(CSRF_COOKIE_NAME, token, {
             httpOnly: false,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: process.env.COOKIE_SAME_SITE || "lax",
+            secure: isProduction,
+            sameSite: isProduction ? "none" : "lax",
             path: "/",
             maxAge: 2 * 60 * 60 * 1000
         });
