@@ -29,6 +29,7 @@ export class ApiError extends Error {
 
 // CSRF token remains in memory, never localStorage.
 let csrfToken: string | null = null;
+let csrfTokenFetchedAt = 0;
 let csrfTokenPromise: Promise<string> | null = null;
 
 // Prevent simultaneous refresh requests.
@@ -40,14 +41,19 @@ function isSafeMethod(method?: string): boolean {
   );
 }
 
+// Validate token structure without comparing its timestamp
+// against the device clock.
 function isCSRFTokenValid(token: string | null): boolean {
   if (!token) return false;
 
-  const timestamp = Number(token.split(".")[0]);
+  return /^\d{13}\.[a-f0-9]{64}\.[a-f0-9]{64}$/i.test(token);
+}
 
-  if (!Number.isSafeInteger(timestamp)) return false;
+// Cache expiry is based on when the token was received.
+function isCachedCSRFTokenValid(): boolean {
+  if (!isCSRFTokenValid(csrfToken)) return false;
 
-  const age = Date.now() - timestamp;
+  const age = Date.now() - csrfTokenFetchedAt;
 
   return age >= 0 && age < CSRF_TOKEN_TTL - 60_000;
 }
@@ -58,7 +64,7 @@ export async function getCSRFToken(): Promise<string> {
     throw new Error("API URL is not configured.");
   }
 
-  if (isCSRFTokenValid(csrfToken)) {
+  if (isCachedCSRFTokenValid()) {
     return csrfToken!;
   }
 
@@ -88,10 +94,12 @@ export async function getCSRFToken(): Promise<string> {
         }
 
         csrfToken = data.csrfToken;
+        csrfTokenFetchedAt = Date.now();
 
         return data.csrfToken;
       } catch (error) {
         csrfToken = null;
+        csrfTokenFetchedAt = 0;
         throw error;
       } finally {
         csrfTokenPromise = null;
@@ -164,6 +172,7 @@ async function sendRequestWithCSRFRecovery(
 
   // Invalidate the old token and fetch a fresh one.
   csrfToken = null;
+  csrfTokenFetchedAt = 0;
   csrfTokenPromise = null;
 
   // Retry exactly once.
