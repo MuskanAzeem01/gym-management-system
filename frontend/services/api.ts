@@ -1,3 +1,4 @@
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
 const CSRF_ENDPOINT = "/auth/csrf-token";
@@ -51,7 +52,8 @@ function isCSRFTokenValid(token: string | null): boolean {
   return age >= 0 && age < CSRF_TOKEN_TTL - 60_000;
 }
 
-async function getCSRFToken(): Promise<string> {
+// Shared CSRF token function used by both API clients.
+export async function getCSRFToken(): Promise<string> {
   if (!API_URL) {
     throw new Error("API URL is not configured.");
   }

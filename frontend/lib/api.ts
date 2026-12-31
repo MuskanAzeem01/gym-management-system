@@ -1,5 +1,6 @@
 
 import axios, { InternalAxiosRequestConfig } from "axios";
+import { getCSRFToken } from "@/services/api";
 
 // Main API instance
 const api = axios.create({
@@ -19,12 +20,6 @@ const refreshApi = axios.create({
   },
 });
 
-// Separate instance for fetching CSRF token
-const csrfApi = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api",
-  withCredentials: true,
-});
-
 // Track retried requests
 interface RetryConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
@@ -33,36 +28,7 @@ interface RetryConfig extends InternalAxiosRequestConfig {
 // Shared refresh promise
 let refreshPromise: Promise<void> | null = null;
 
-// Shared CSRF request promise
-let csrfPromise: Promise<string> | null = null;
-
-// Fetch CSRF token
-const getCSRFToken = async (): Promise<string> => {
-  if (!csrfPromise) {
-    csrfPromise = csrfApi
-      .get("/auth/csrf-token", {
-        headers: {
-          Accept: "application/json",
-        },
-      })
-      .then((response) => {
-        const token = response.data?.csrfToken;
-
-        if (typeof token !== "string" || !token) {
-          throw new Error("Unable to obtain CSRF token.");
-        }
-
-        return token;
-      })
-      .finally(() => {
-        csrfPromise = null;
-      });
-  }
-
-  return csrfPromise;
-};
-
-// Attach CSRF token to unsafe requests
+// Attach shared CSRF token to unsafe requests
 api.interceptors.request.use(
   async (config) => {
     const safeMethods = ["get", "head", "options"];
