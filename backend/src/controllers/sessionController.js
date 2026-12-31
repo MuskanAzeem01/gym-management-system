@@ -10,12 +10,14 @@ const {
 } = require("../services/sessionService");
 
 // COOKIE CONFIGURATION
-const isProduction = process.env.NODE_ENV === "production";
+const isProduction =
+    process.env.NODE_ENV === "production" ||
+    process.env.VERCEL === "1";
 
 const cookieOptions = {
     httpOnly: true,
     secure: isProduction,
-    sameSite: process.env.COOKIE_SAME_SITE || "lax",
+    sameSite: isProduction ? "none" : "lax",
     path: "/"
 };
 
