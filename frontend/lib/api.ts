@@ -20,7 +20,6 @@ const refreshApi = axios.create({
 });
 
 // Separate instance for fetching CSRF token
-// No interceptors are attached to this instance.
 const csrfApi = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api",
   withCredentials: true,
@@ -41,7 +40,11 @@ let csrfPromise: Promise<string> | null = null;
 const getCSRFToken = async (): Promise<string> => {
   if (!csrfPromise) {
     csrfPromise = csrfApi
-      .get("/auth/csrf-token")
+      .get("/auth/csrf-token", {
+        headers: {
+          Accept: "application/json",
+        },
+      })
       .then((response) => {
         const token = response.data?.csrfToken;
 
@@ -108,12 +111,21 @@ api.interceptors.response.use(
 
     try {
       if (!refreshPromise) {
-        refreshPromise = refreshApi
-          .post("/auth/refresh")
-          .then(() => undefined)
-          .finally(() => {
-            refreshPromise = null;
-          });
+        refreshPromise = (async () => {
+          const token = await getCSRFToken();
+
+          await refreshApi.post(
+            "/auth/refresh",
+            {},
+            {
+              headers: {
+                "X-CSRF-Token": token,
+              },
+            }
+          );
+        })().finally(() => {
+          refreshPromise = null;
+        });
       }
 
       await refreshPromise;
